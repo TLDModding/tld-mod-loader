@@ -28,6 +28,7 @@ const _ModLoaderGodot = preload("res://addons/mod_loader/internal/godot.gd")
 const _ModLoaderCache = preload("res://addons/mod_loader/internal/cache.gd")
 const _ModLoaderHookSources = preload("res://addons/mod_loader/internal/hook_sources.gd")
 const _ModLoaderHooks = preload("res://addons/mod_loader/internal/hooks.gd")
+const _ModLoaderItems = preload("res://addons/mod_loader/internal/items.gd")
 const _ModLoaderModHookPacker = preload("res://addons/mod_loader/internal/mod_hook_packer.gd")
 const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 const _ModLoaderSceneExtension = preload("res://addons/mod_loader/internal/scene_extension.gd")
@@ -210,6 +211,9 @@ func _init() -> void:
 
 	ModLoaderLog.success("DONE: Completely finished loading mods", LOG_NAME)
 
+	# Before the extensions from mods, so that they can extend the same scripts.
+	_ModLoaderItems.apply_extensions()
+
 	_ModLoaderScriptExtension.handle_script_extensions()
 
 	ModLoaderLog.success("DONE: Installed all script extensions", LOG_NAME)
@@ -220,6 +224,8 @@ func _init() -> void:
 
 	ModLoaderLog.success("DONE: Applied all scene extensions", LOG_NAME)
 
+	_ModLoaderItems.build_scenes()
+
 	ModLoaderStore.is_initializing = false
 
 	new_hooks_created.connect(_ModLoaderHooks.on_new_hooks_created)
@@ -228,6 +234,7 @@ func _init() -> void:
 func _ready():
 	add_child(preload("res://addons/mod_loader/menu_version.gd").new())
 	add_child(preload("res://addons/mod_loader/mod_list.gd").new())
+	add_child(preload("res://addons/mod_loader/item_world.gd").new())
 
 	if _ModLoaderHookSources.status == _ModLoaderHookSources.Status.OUT_OF_DATE:
 		var notice := preload("res://addons/mod_loader/workshop_notice.gd").new()

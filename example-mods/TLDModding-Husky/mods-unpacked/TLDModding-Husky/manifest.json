@@ -1,0 +1,15 @@
+{
+	"name": "Husky",
+	"namespace": "TLDModding",
+	"version_number": "1.0.0",
+	"description": "Adds a husky plush, to show how to add an item to the game.",
+	"website_url": "",
+	"dependencies": [],
+	"extra": {
+		"godot": {
+			"authors": ["TLDModding"],
+			"compatible_mod_loader_version": ["1.0.0"],
+			"compatible_game_version": ["2026.12.26"]
+		}
+	}
+}

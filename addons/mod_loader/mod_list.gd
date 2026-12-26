@@ -50,4 +50,3 @@ func open() -> void:
 	_window.active_at_start = _active_at_start
 	# Last under the root, so that it gets Escape before the game's menu does.
 	get_tree().root.add_child(_window)
-	ModLoaderLog.debug("Opened the mod list", "ModLoader:ModList")
