@@ -1,5 +1,6 @@
-class_name _ModLoaderSceneExtension
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 
 # This Class provides methods for working with scene extensions.
 # Currently all of the included methods are internal and should only be used by the mod loader itself.

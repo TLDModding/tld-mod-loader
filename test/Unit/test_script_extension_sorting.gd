@@ -1,5 +1,7 @@
 extends GutTest
 
+const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/script_extension.gd")
+
 
 #var order_before_357_correct := [
 #	"res://mods-unpacked/test-mod3/extensions/script_extension_sorting/script_b.gd",

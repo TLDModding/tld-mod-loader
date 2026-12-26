@@ -1,4 +1,3 @@
-class_name ModLoaderSetupLog
 
 
 # Slimed down version of ModLoaderLog for the ModLoader Self Setup

@@ -19,6 +19,23 @@
 
 extends Node
 
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
+const _ModLoaderCLI = preload("res://addons/mod_loader/internal/cli.gd")
+const _ModLoaderDependency = preload("res://addons/mod_loader/internal/dependency.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderGodot = preload("res://addons/mod_loader/internal/godot.gd")
+const _ModLoaderCache = preload("res://addons/mod_loader/internal/cache.gd")
+const _ModLoaderHookSources = preload("res://addons/mod_loader/internal/hook_sources.gd")
+const _ModLoaderHooks = preload("res://addons/mod_loader/internal/hooks.gd")
+const _ModLoaderModHookPacker = preload("res://addons/mod_loader/internal/mod_hook_packer.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const _ModLoaderSceneExtension = preload("res://addons/mod_loader/internal/scene_extension.gd")
+const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/script_extension.gd")
+const ModConfig = preload("res://addons/mod_loader/resources/mod_config.gd")
+const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
+const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
+
 
 ## Emitted if something is logged with [ModLoaderLog]
 signal logged(entry: ModLoaderLog.ModLoaderLogEntry)
@@ -39,7 +56,7 @@ func _init() -> void:
 	# Only load the hook pack if not in the editor
 	# We can't use it in the editor - see https://github.com/godotengine/godot/issues/19815
 	# Mod devs can use the Dev Tool to generate hooks in the editor.
-	if not ModLoaderStore.has_feature.editor and _ModLoaderFile.file_exists(_ModLoaderPath.get_path_to_hook_pack()):
+	if not ModLoaderStore.has_feature.editor and _is_hook_pack_usable():
 		_load_mod_hooks_pack()
 
 	# Rotate the log files once on startup.
@@ -48,9 +65,6 @@ func _init() -> void:
 	if not ModLoaderStore.ml_options.enable_mods:
 		ModLoaderLog.info("Mods are currently disabled", LOG_NAME)
 		return
-
-	# Ensure the ModLoaderStore and ModLoader autoloads are in the correct position.
-	_ModLoaderGodot.check_autoload_positions()
 
 	# Log the autoloads order.
 	ModLoaderLog.debug_json_print("Autoload order", _ModLoaderGodot.get_autoload_array(), LOG_NAME)
@@ -145,12 +159,14 @@ func _init() -> void:
 
 	ModLoaderLog.success("DONE: Loaded all mod configs", LOG_NAME)
 
+	# Disabled mods are left out of all of these checks. They won't run, so nothing may wait for them and what they need doesn't matter.
+
 	# Check for mods with load_before. If a mod is listed in load_before,
 	# add the current mod to the dependencies of the the mod specified
 	# in load_before.
 	for dir_name in ModLoaderStore.mod_data:
 		var mod: ModData = ModLoaderStore.mod_data[dir_name]
-		if not mod.is_loadable:
+		if not mod.is_loadable or not mod.is_active:
 			continue
 		_ModLoaderDependency.check_load_before(mod)
 
@@ -159,7 +175,7 @@ func _init() -> void:
 	# the dependent mod will be loaded regardless.
 	for dir_name in ModLoaderStore.mod_data:
 		var mod: ModData = ModLoaderStore.mod_data[dir_name]
-		if not mod.is_loadable:
+		if not mod.is_loadable or not mod.is_active:
 			continue
 		var _is_circular := _ModLoaderDependency.check_dependencies(mod, false)
 
@@ -167,7 +183,7 @@ func _init() -> void:
 	# mod that hasn't been loaded, the dependent mod won't be loaded.
 	for dir_name in ModLoaderStore.mod_data:
 		var mod: ModData = ModLoaderStore.mod_data[dir_name]
-		if not mod.is_loadable:
+		if not mod.is_loadable or not mod.is_active:
 			continue
 		var _is_circular := _ModLoaderDependency.check_dependencies(mod)
 
@@ -210,6 +226,14 @@ func _init() -> void:
 
 
 func _ready():
+	add_child(preload("res://addons/mod_loader/menu_version.gd").new())
+	add_child(preload("res://addons/mod_loader/mod_list.gd").new())
+
+	if _ModLoaderHookSources.status == _ModLoaderHookSources.Status.OUT_OF_DATE:
+		var notice := preload("res://addons/mod_loader/workshop_notice.gd").new()
+		notice.text = "The game has changed since your mods were installed,\nso some of them are not fully working.\nOpen the Workshop's Game screen and choose \"Patch the game again\"."
+		add_child(notice)
+
 	# Hooks must be generated after all autoloads are available.
 	# Variables initialized with an autoload property cause errors otherwise.
 	if _ModLoaderHooks.any_mod_hooked:
@@ -220,6 +244,26 @@ func _ready():
 		else:
 			# Generate mod hooks
 			_ModLoaderModHookPacker.start()
+
+
+# The pack holds whole copies of game scripts, so one made from any other sources than the current ones is thrown away.
+# It is made again from the current ones if a mod still needs it.
+func _is_hook_pack_usable() -> bool:
+	var path := _ModLoaderPath.get_path_to_hook_pack()
+	if not FileAccess.file_exists(path):
+		return false
+
+	if (
+		_ModLoaderHookSources.status == _ModLoaderHookSources.Status.READY
+		and _ModLoaderCache.get_data("hooks").get("sources", "") == _ModLoaderHookSources.stamp
+	):
+		return true
+
+	ModLoaderLog.info("Removing the mod hooks .zip, because it was made for other game scripts.", LOG_NAME)
+	DirAccess.remove_absolute(path)
+	if _ModLoaderCache.has_key("hooks"):
+		_ModLoaderCache.remove_data("hooks")
+	return false
 
 
 func _load_mod_hooks_pack() -> void:

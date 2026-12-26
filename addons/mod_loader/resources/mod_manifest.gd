@@ -1,5 +1,14 @@
-class_name ModManifest
 extends Resource
+
+const JSONSchema = preload("res://addons/JSON_Schema_Validator/json_schema_validator.gd")
+const ModLoaderConfig = preload("res://addons/mod_loader/api/config.gd")
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderCache = preload("res://addons/mod_loader/internal/cache.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const ModLoaderUtils = preload("res://addons/mod_loader/internal/mod_loader_utils.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const ModConfig = preload("res://addons/mod_loader/resources/mod_config.gd")
+const ModLoaderOptionsProfile = preload("res://addons/mod_loader/resources/options_profile.gd")
 ##
 ## Stores and validates contents of the manifest set by the user
 
@@ -40,6 +49,8 @@ var description_rich := ""
 var image: CompressedTexture2D
 ## only used for information
 var steam_workshop_id := ""
+## Paths of the game scripts this mod hooks. The Workshop reads this to get their source ready for the loader.
+var hooked_scripts: PackedStringArray = []
 
 var validation_messages_error : Array[String] = []
 var validation_messages_warning : Array[String] = []
@@ -110,6 +121,7 @@ func validate(manifest: Dictionary, path: String) -> bool:
 	compatible_mod_loader_version = _handle_compatible_mod_loader_version(mod_id, godot_details)
 	description_rich = ModLoaderUtils.get_string_from_dict(godot_details, "description_rich")
 	tags = ModLoaderUtils.get_array_from_dict(godot_details, "tags")
+	hooked_scripts = ModLoaderUtils.get_array_from_dict(godot_details, "hooked_scripts")
 	config_schema = ModLoaderUtils.get_dict_from_dict(godot_details, "config_schema")
 	steam_workshop_id = ModLoaderUtils.get_string_from_dict(godot_details, "steam_workshop_id")
 
@@ -179,6 +191,7 @@ func get_as_dict() -> Dictionary:
 		"incompatibilities": incompatibilities,
 		"load_before": load_before,
 		"tags": tags,
+		"hooked_scripts": hooked_scripts,
 		"config_schema": config_schema,
 		"description_rich": description_rich,
 		"image": image,
@@ -203,6 +216,7 @@ func to_json() -> String:
 				"incompatibilities": incompatibilities,
 				"load_before": load_before,
 				"tags": tags,
+				"hooked_scripts": hooked_scripts,
 				"config_schema": config_schema,
 				"description_rich": description_rich,
 				"image": image,
@@ -283,32 +297,19 @@ func _generate_default_config_from_schema(property: Dictionary, current_prop := 
 	return current_prop
 
 
-# Handles deprecation of the single string value in the compatible_mod_loader_version.
 func _handle_compatible_mod_loader_version(mod_id: String, godot_details: Dictionary) -> Array:
-	var link_manifest_docs := "https://github.com/GodotModding/godot-mod-loader/wiki/Mod-Files#manifestjson"
-	var array_value := ModLoaderUtils.get_array_from_dict(godot_details, "compatible_mod_loader_version")
+	var versions := ModLoaderUtils.get_array_from_dict(godot_details, "compatible_mod_loader_version")
 
-	# If there are array values
-	if array_value.size() > 0:
-		# Check for valid versions
-		if not is_semver_version_array_valid(mod_id, array_value, "compatible_mod_loader_version"):
-			return []
-
-		return array_value
-
-	# If the array is empty check if a string was passed
-	var string_value := ModLoaderUtils.get_string_from_dict(godot_details, "compatible_mod_loader_version")
-	# If an empty string was passed
-	if string_value == "":
-		# Using str() here because format strings caused an error
+	if versions.is_empty():
 		validation_messages_error.push_back(
-			str (
-				"%s - \"compatible_mod_loader_version\" is a required field." +
-				" For more details visit %s"
-			) % [mod_id, link_manifest_docs])
+			"%s - \"compatible_mod_loader_version\" has to be a list of at least one version." % mod_id
+		)
 		return []
 
-	return [string_value]
+	if not is_semver_version_array_valid(mod_id, versions, "compatible_mod_loader_version"):
+		return []
+
+	return versions
 
 
 # A valid namespace may only use letters (any case), numbers and underscores

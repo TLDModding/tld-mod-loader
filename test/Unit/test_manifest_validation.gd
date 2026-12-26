@@ -1,5 +1,7 @@
 extends GutTest
 
+const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
+
 
 var test_is_mod_id_valid_params = [
 	["abc-abc", true],

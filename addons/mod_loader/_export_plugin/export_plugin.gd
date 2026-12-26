@@ -1,5 +1,7 @@
 extends EditorExportPlugin
 
+const _ModLoaderModHookPreProcessor = preload("res://addons/mod_loader/internal/mod_hook_preprocessor.gd")
+
 
 static var hook_pre_processor: _ModLoaderModHookPreProcessor
 

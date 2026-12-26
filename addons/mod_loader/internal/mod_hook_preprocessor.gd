@@ -1,6 +1,10 @@
 @tool
-class_name _ModLoaderModHookPreProcessor
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderGodot = preload("res://addons/mod_loader/internal/godot.gd")
+const _ModLoaderHooks = preload("res://addons/mod_loader/internal/hooks.gd")
+const _ModLoaderModHookPreProcessor = preload("res://addons/mod_loader/internal/mod_hook_preprocessor.gd")
 
 
 # This class is used to process the source code from a script at a given path.
@@ -397,14 +401,14 @@ static func build_mod_hook_string(
 	var static_string := "static " if is_static else ""
 	var await_string := "await " if is_async else ""
 	var async_string := "_async" if is_async else ""
-	var hook_check := "if _ModLoaderHooks.any_mod_hooked:\n{INDENT}{INDENT}".format({"INDENT": indentation}) if enable_hook_check else ""
+	var hook_check := "if preload(\"res://addons/mod_loader/internal/hooks.gd\").any_mod_hooked:\n{INDENT}{INDENT}".format({"INDENT": indentation}) if enable_hook_check else ""
 	var hook_check_else := get_hook_check_else_string(
 			return_string, await_string, method_prefix, method_name, method_arg_string_names_only, indentation
 		) if enable_hook_check else ""
 
 	return """
 {STATIC}func {METHOD_NAME}({METHOD_PARAMS}){RETURN_TYPE_STRING}:
-{INDENT}{HOOK_CHECK}{RETURN}{AWAIT}_ModLoaderHooks.call_hooks{ASYNC}({METHOD_PREFIX}{METHOD_NAME}, [{METHOD_ARGS}], {HOOK_ID}){HOOK_CHECK_ELSE}
+{INDENT}{HOOK_CHECK}{RETURN}{AWAIT}preload(\"res://addons/mod_loader/internal/hooks.gd\").call_hooks{ASYNC}({METHOD_PREFIX}{METHOD_NAME}, [{METHOD_ARGS}], {HOOK_ID}){HOOK_CHECK_ELSE}
 """.format({
 		"METHOD_PREFIX": method_prefix,
 		"METHOD_NAME": method_name,

@@ -65,33 +65,33 @@ func vanilla_2078459544_im_not_in_the_child_class() -> void:
 
 
 func _ready():
-	await _ModLoaderHooks.call_hooks_async(vanilla_2078459544__ready, [], 2195022348)
+	await preload("res://addons/mod_loader/internal/hooks.gd").call_hooks_async(vanilla_2078459544__ready, [], 2195022348)
 
 
 func _process(delta: float):
-	_ModLoaderHooks.call_hooks(vanilla_2078459544__process, [delta], 319893654)
+	preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544__process, [delta], 319893654)
 
 
 func that_is_super():
-	_ModLoaderHooks.call_hooks(vanilla_2078459544_that_is_super, [], 3896778322)
+	preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544_that_is_super, [], 3896778322)
 
 
 func give_default() -> String:
-	return _ModLoaderHooks.call_hooks(vanilla_2078459544_give_default, [], 3905258887)
+	return preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544_give_default, [], 3905258887)
 
 
 func did_you_know_you_can_realy_write_your_function___like_this(param_1: String\
 , param_2=give_default()):
-	_ModLoaderHooks.call_hooks(vanilla_2078459544_did_you_know_you_can_realy_write_your_function___like_this, [param_1, param_2], 833669474)
+	preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544_did_you_know_you_can_realy_write_your_function___like_this, [param_1, param_2], 833669474)
 
 
 func _set_some_var_with_set(new_value):
-	return _ModLoaderHooks.call_hooks(vanilla_2078459544__set_some_var_with_set, [new_value], 1894552580)
+	return preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544__set_some_var_with_set, [new_value], 1894552580)
 
 
 func _get_some_var_with_get():
-	return _ModLoaderHooks.call_hooks(vanilla_2078459544__get_some_var_with_get, [], 2756748012)
+	return preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544__get_some_var_with_get, [], 2756748012)
 
 
 func im_not_in_the_child_class():
-	_ModLoaderHooks.call_hooks(vanilla_2078459544_im_not_in_the_child_class, [], 3426759564)
+	preload("res://addons/mod_loader/internal/hooks.gd").call_hooks(vanilla_2078459544_im_not_in_the_child_class, [], 3426759564)

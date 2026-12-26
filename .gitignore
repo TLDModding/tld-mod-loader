@@ -5,3 +5,6 @@
 
 # mac thing
 .DS_Store
+
+# Built by pack.ps1
+/dist/

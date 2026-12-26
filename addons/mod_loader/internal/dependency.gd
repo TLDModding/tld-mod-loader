@@ -1,5 +1,7 @@
-class_name _ModLoaderDependency
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
 
 
 # This Class provides methods for working with dependencies.
@@ -61,6 +63,12 @@ static func check_dependencies(mod: ModData, is_required := true, dependency_cha
 			if dependency.manifest.dependencies.size() > 0:
 				if check_dependencies(dependency, is_required, dependency_chain):
 					return true
+
+				# That can find out that the dependency won't be loaded either
+				if is_required and not dependency.is_loadable:
+					_handle_missing_dependency(mod_id, dependency_id)
+					mod.is_loadable = false
+					mod.is_active = false
 
 	# Return false if all dependencies have been resolved
 	return false

@@ -1,5 +1,9 @@
 extends GutTest
 
+const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+
 
 func load_manifest_test_mod_1() -> ModManifest:
 	var mod_path := "res://mods-unpacked/test-mod1/"
@@ -28,6 +32,7 @@ func test_customize_script_no_callable() -> void:
 	var logs := ModLoaderLog.get_by_type_as_string("error")
 
 	assert_string_contains("".join(logs), "No custom game version validation callable detected. Please provide a valid validation callable.")
+	assert_push_error("No custom game version validation callable detected.")
 
 
 func test_game_verion_validation_disabled() ->  void:

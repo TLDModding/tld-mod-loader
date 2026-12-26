@@ -1,6 +1,9 @@
 @tool
-class_name _ModLoaderGodot
 extends Object
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 
 
 # This Class provides methods for interacting with Godot.
@@ -13,27 +16,6 @@ const ENGINE_VERSION_HEX_4_2_2 := 0x040202
 const ENGINE_VERSION_HEX_4_2_0 := 0x040200
 
 static var engine_version_hex: int = Engine.get_version_info().hex
-
-
-# Check autoload positions:
-# Ensure 1st autoload is `ModLoaderStore`, and 2nd is `ModLoader`.
-static func check_autoload_positions() -> void:
-	var override_cfg_path := _ModLoaderPath.get_override_path()
-	var is_override_cfg_setup :=  _ModLoaderFile.file_exists(override_cfg_path)
-	# If the override file exists we assume the ModLoader was setup with the --setup-create-override-cfg cli arg
-	# In that case the ModLoader will be the last entry in the autoload array
-	if is_override_cfg_setup:
-		ModLoaderLog.info("override.cfg setup detected, ModLoader will be the last autoload loaded.", LOG_NAME)
-		return
-
-	# If there are Autoloads that need to be before the ModLoader
-	# "allow_modloader_autoloads_anywhere" in the ModLoader Options can be enabled.
-	# With that only the correct order of, ModLoaderStore first and ModLoader second, is checked.
-	if ModLoaderStore.ml_options.allow_modloader_autoloads_anywhere:
-		is_autoload_before("ModLoaderStore", "ModLoader", true)
-	else:
-		var _pos_ml_store := check_autoload_position("ModLoaderStore", 0, true)
-		var _pos_ml_core := check_autoload_position("ModLoader", 1, true)
 
 
 # Check if autoload_name_before is before autoload_name_after

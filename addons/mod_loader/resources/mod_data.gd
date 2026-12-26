@@ -1,5 +1,12 @@
-class_name ModData
 extends Resource
+
+const ModLoaderConfig = preload("res://addons/mod_loader/api/config.gd")
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const ModConfig = preload("res://addons/mod_loader/resources/mod_config.gd")
+const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
 ##
 ## Stores and validates all Data required to load a mod successfully
 ## If some of the data is invalid, [member is_loadable] will be false

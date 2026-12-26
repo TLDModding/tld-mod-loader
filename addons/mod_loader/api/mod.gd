@@ -1,5 +1,13 @@
-class_name ModLoaderMod
-extends Object
+extends Node
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const ModLoaderMod = preload("res://addons/mod_loader/api/mod.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderHooks = preload("res://addons/mod_loader/internal/hooks.gd")
+const ModLoaderUtils = preload("res://addons/mod_loader/internal/mod_loader_utils.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/script_extension.gd")
+const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
 ##
 ## This Class provides helper functions to build mods.
 ##

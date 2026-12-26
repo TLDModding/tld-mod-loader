@@ -1,5 +1,7 @@
-class_name _ModLoaderCache
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
 
 
 # This Class provides methods for caching data.

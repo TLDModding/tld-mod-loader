@@ -1,5 +1,11 @@
-class_name ModLoaderUserProfile
 extends Object
+
+const ModLoaderConfig = preload("res://addons/mod_loader/api/config.gd")
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const ModConfig = preload("res://addons/mod_loader/resources/mod_config.gd")
+const ModUserProfile = preload("res://addons/mod_loader/resources/mod_user_profile.gd")
 ##
 ## This Class provides methods for working with user profiles.
 
@@ -48,6 +54,32 @@ static func force_enable_mod(mod_id: String, user_profile:= ModLoaderStore.curre
 ## - [bool]: True on success.
 static func disable_mod(mod_id: String, user_profile := ModLoaderStore.current_user_profile) -> bool:
 	return _set_mod_state(mod_id, user_profile.name, false)
+
+
+## Saves whether a mod should be loaded on the next game start, in the current user profile.[br]
+## Unlike [method enable_mod] and [method disable_mod], this leaves the mod's [member ModData.is_active] alone, because the mod keeps running until then.[br]
+## [br]
+## [b]Returns:[/b][br]
+## - [bool]: True on success.
+static func set_active_on_next_start(mod_id: String, should_activate: bool) -> bool:
+	var profile := ModLoaderStore.current_user_profile
+	if not profile or not profile.mod_list.has(mod_id):
+		return false
+	if ModLoaderStore.mod_data.has(mod_id) and ModLoaderStore.mod_data[mod_id].is_locked:
+		return false
+
+	var before: bool = profile.mod_list[mod_id].is_active
+	profile.mod_list[mod_id].is_active = should_activate
+	if not _save():
+		profile.mod_list[mod_id].is_active = before
+		return false
+	return true
+
+
+## Whether a mod is set to be loaded on the next game start, in the current user profile.
+static func is_active_on_next_start(mod_id: String) -> bool:
+	var profile := ModLoaderStore.current_user_profile
+	return not profile or not profile.mod_list.has(mod_id) or profile.mod_list[mod_id].is_active
 
 
 ## Sets the current config for a mod in a user profile's mod_list.[br]

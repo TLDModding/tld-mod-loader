@@ -1,5 +1,6 @@
-class_name ModLoaderOptionsProfile
 extends Resource
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 ##
 ## Class to define and store Mod Loader Options.
 ##
@@ -48,8 +49,6 @@ enum VERSION_VALIDATION {
 ## Sets the logging verbosity level.
 ## Refer to [enum ModLoaderLog.VERBOSITY_LEVEL] for more details.
 @export var log_level := ModLoaderLog.VERBOSITY_LEVEL.DEBUG
-## Stops the mod loader from logging any deprecation related errors.
-@export var ignore_deprecated_errors: bool = false
 ## Ignore messages from these namespaces.[br]
 ## Accepts * as wildcard. [br]
 ## [code]ModLoader:Dependency[/code] - ignore the exact name [br]

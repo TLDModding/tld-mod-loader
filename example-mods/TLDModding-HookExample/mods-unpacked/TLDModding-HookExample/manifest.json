@@ -1,0 +1,16 @@
+{
+	"name": "HookExample",
+	"namespace": "TLDModding",
+	"version_number": "1.0.0",
+	"description": "Adds \"Modded\" to the version on the main menu, to show how to hook one of the game's functions.",
+	"website_url": "",
+	"dependencies": [],
+	"extra": {
+		"godot": {
+			"authors": ["TLDModding"],
+			"compatible_mod_loader_version": ["1.0.0"],
+			"compatible_game_version": ["2026.12.25"],
+			"hooked_scripts": ["res://addons/tld_items/tld_build_stamp.gd"]
+		}
+	}
+}

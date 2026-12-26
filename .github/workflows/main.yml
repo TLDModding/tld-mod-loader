@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   tests:
-    name: "Running GUT tests on Godot 4.3"
+    name: "Running GUT tests on Godot 4.8"
     uses: ./.github/workflows/tests.yml
     with:
-      godot-version: "4.3"
+      godot-version: "4.8"

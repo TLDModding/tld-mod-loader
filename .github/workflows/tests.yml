@@ -13,7 +13,7 @@ on:
       godot-version:
         required: true
         type: string
-        default: "4.3"
+        default: "4.8"
 
   workflow_dispatch:
     inputs:

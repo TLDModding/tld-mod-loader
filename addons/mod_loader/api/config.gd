@@ -1,5 +1,10 @@
-class_name ModLoaderConfig
 extends Object
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const ModLoaderMod = preload("res://addons/mod_loader/api/mod.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const ModConfig = preload("res://addons/mod_loader/resources/mod_config.gd")
 ##
 ## Class for managing per-mod configurations.
 ##

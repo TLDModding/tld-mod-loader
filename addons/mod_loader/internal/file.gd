@@ -1,5 +1,9 @@
-class_name _ModLoaderFile
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
+const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
 
 
 # This Class provides util functions for working with files.

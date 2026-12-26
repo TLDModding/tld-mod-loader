@@ -1,5 +1,9 @@
-class_name ModConfig
 extends Resource
+
+const JSONSchema = preload("res://addons/JSON_Schema_Validator/json_schema_validator.gd")
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 ##
 ## This Class is used to represent a configuration for a mod.[br]
 ## The Class provides functionality to initialize, validate, save, and remove a mod's configuration.

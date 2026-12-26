@@ -1,5 +1,7 @@
-class_name ModLoaderUtils
 extends Node
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
 
 
 const LOG_NAME := "ModLoader:ModLoaderUtils"

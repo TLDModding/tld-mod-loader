@@ -1,5 +1,4 @@
 @tool
-class_name ModLoaderLog
 extends Object
 ##
 ## This Class provides methods for logging, retrieving logged data, and internal methods for working with log files.

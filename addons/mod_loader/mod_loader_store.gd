@@ -1,5 +1,13 @@
 extends Node
 
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderCache = preload("res://addons/mod_loader/internal/cache.gd")
+const _ModLoaderCLI = preload("res://addons/mod_loader/internal/cli.gd")
+const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const ModUserProfile = preload("res://addons/mod_loader/resources/mod_user_profile.gd")
+const ModLoaderCurrentOptions = preload("res://addons/mod_loader/resources/options_current.gd")
+const ModLoaderOptionsProfile = preload("res://addons/mod_loader/resources/options_profile.gd")
+
 
 # ModLoaderStore
 ## Singleton (autoload) for storing data. Should be added before ModLoader,
@@ -12,7 +20,7 @@ extends Node
 # Most of these settings should never need to change, aside from the DEBUG_*
 # options (which should be `false` when distributing compiled PCKs)
 
-const MODLOADER_VERSION := "7.0.1"
+const MODLOADER_VERSION := "1.0.0"
 
 # This is where mod ZIPs are unpacked to
 const UNPACKED_DIR := "res://mods-unpacked/"
@@ -84,14 +92,6 @@ var saved_mod_mains := {}
 
 # Stores script extension paths with the key being the namespace of a mod
 var saved_extension_paths := {}
-
-var logged_messages: Dictionary:
-	set(val):
-		ModLoaderDeprecated.deprecated_changed("ModLoaderStore.logged_messages", "ModLoaderLog.logged_messages", "7.0.1")
-		ModLoaderLog.logged_messages = val
-	get:
-		ModLoaderDeprecated.deprecated_changed("ModLoaderStore.logged_messages", "ModLoaderLog.logged_messages", "7.0.1")
-		return ModLoaderLog.logged_messages
 
 # Active user profile
 var current_user_profile: ModUserProfile

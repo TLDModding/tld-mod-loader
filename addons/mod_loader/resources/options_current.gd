@@ -1,4 +1,3 @@
-class_name ModLoaderCurrentOptions
 extends Resource
 
 # The default options set for the mod loader

@@ -1,5 +1,8 @@
 extends RefCounted
 
+const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
+const ModLoaderOptionsProfile = preload("res://addons/mod_loader/resources/options_profile.gd")
+
 # This is an example script for the ModLoaderOptionsProfile `customize_script_path`.
 # Ideally, place this script outside the `mod_loader` directory to simplify the update process.
 

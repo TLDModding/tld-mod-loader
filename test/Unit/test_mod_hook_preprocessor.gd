@@ -1,5 +1,7 @@
 extends GutTest
 
+const _ModLoaderModHookPreProcessor = preload("res://addons/mod_loader/internal/mod_hook_preprocessor.gd")
+
 
 var test_get_closing_paren_index_params = [
 	["(", 0, -1],

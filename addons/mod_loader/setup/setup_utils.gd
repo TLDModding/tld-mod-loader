@@ -1,4 +1,3 @@
-class_name ModLoaderSetupUtils
 
 
 # Slimed down version of ModLoaderUtils for the ModLoader Self Setup

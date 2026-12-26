@@ -10,7 +10,6 @@ disabled_mods = Array[String]([])
 allow_modloader_autoloads_anywhere = false
 customize_script_path = "res://test_options/customize_script/customize_script.gd"
 log_level = 3
-ignore_deprecated_errors = false
 ignored_mod_names_in_log = Array[String]([])
 steam_id = 0
 semantic_version = "0.0.0"

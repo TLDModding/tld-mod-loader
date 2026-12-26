@@ -1,5 +1,7 @@
-class_name _ModLoaderScriptExtension
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 
 # This Class provides methods for working with script extensions.
 # Currently all of the included methods are internal and should only be used by the mod loader itself.

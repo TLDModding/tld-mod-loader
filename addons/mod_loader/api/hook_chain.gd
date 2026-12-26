@@ -1,5 +1,6 @@
-class_name ModLoaderHookChain
 extends RefCounted
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 ## Small class to keep the state of hook execution chains and move between mod hook calls.[br]
 ## For examples, see [method ModLoaderMod.add_hook].
 

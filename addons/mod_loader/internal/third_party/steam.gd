@@ -1,5 +1,7 @@
-class_name _ModLoaderSteam
 extends Node
+
+const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
+const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 
 const LOG_NAME := "ModLoader:ThirdParty:Steam"
 
