@@ -224,6 +224,7 @@ func _init() -> void:
 
 	ModLoaderLog.success("DONE: Applied all scene extensions", LOG_NAME)
 
+	_ModLoaderItems.add_format_loader()
 	_ModLoaderItems.build_scenes()
 
 	ModLoaderStore.is_initializing = false
@@ -234,7 +235,7 @@ func _init() -> void:
 func _ready():
 	add_child(preload("res://addons/mod_loader/menu_version.gd").new())
 	add_child(preload("res://addons/mod_loader/mod_list.gd").new())
-	add_child(preload("res://addons/mod_loader/item_world.gd").new())
+	add_child(preload("res://addons/mod_loader/item_menu.gd").new())
 
 	if _ModLoaderHookSources.status == _ModLoaderHookSources.Status.OUT_OF_DATE:
 		var notice := preload("res://addons/mod_loader/workshop_notice.gd").new()

@@ -5,6 +5,9 @@ extends RefCounted
 const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
 const _ModLoaderItems = preload("res://addons/mod_loader/internal/items.gd")
 
+# The game only keeps items from this folder in its saves.
+const SCENES_DIR := "res://assets/items/mods/"
+
 var mod_id: String
 var item_id: String
 var model_path: String
@@ -100,4 +103,8 @@ func get_node_name() -> String:
 
 ## Where the game finds the item's scene. Saves store this, so it must never change.
 func get_scene_path() -> String:
-	return "res://mods-unpacked/%s/items/item_%s/%s.tscn" % [mod_id, item_id, get_node_name()]
+	return "%s%s/item_%s/%s.tscn" % [SCENES_DIR, mod_id, item_id, get_node_name()]
+
+
+static func is_item_path(path: String) -> bool:
+	return path.begins_with(SCENES_DIR) and path.get_extension() == "tscn"

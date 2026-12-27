@@ -106,7 +106,7 @@ Both functions can be used on one item, and more than once. The log has a warnin
 - **Don't change an item's ID or your mod's ID** after releasing it. Saves use them, so the item would vanish from them. The name, model and settings are fine to change.
 - **Existing saves** get the item too, but not in buildings that the player has already been to.
 - **Making an item rarer** doesn't remove the ones players already have.
-- **If your mod is removed**, saves still load without its items. They come back if the mod does.
+- **If your mod is removed**, players get a small grey box called "Missing item" in place of each item. They turn back into the items if the mod returns.
 - **In multiplayer**, everyone needs the mod.
 - **The game's own items** aren't changed or replaced by custom ones.
 - In the spawn menu, items are under **Props**. Searching for "mods" shows all of them.

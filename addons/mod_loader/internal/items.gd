@@ -3,6 +3,7 @@ extends Object
 const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
 const _ModLoaderItemLoot = preload("res://addons/mod_loader/internal/item_loot.gd")
+const _ModLoaderItemFormatLoader = preload("res://addons/mod_loader/internal/item_format_loader.gd")
 const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/script_extension.gd")
 
 # This Class keeps the custom items that mods register, and turns each into a scene the game can use like one of its own.
@@ -12,12 +13,18 @@ const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/scri
 const LOG_NAME := "ModLoader:Items"
 
 const ATTACHABLE := "res://addons/tld_items/tld_attachable.gd"
+const ITEM_ROOT := "res://addons/mod_loader/resources/item_root.gd"
+const ITEM_PLACER := "res://addons/mod_loader/resources/item_placer.gd"
 const SPAWNS := "res://addons/tld_items/tld_building_spawns.json"
 
-# Our extensions of the game's scripts, and the functions each needs to find there.
+const BUILDINGS := "res://addons/tld_items/tld_buildings.gd"
+
+# Our extensions of the game's script for buildings, with the function each one needs and what it is for.
+# They are separate so that when a game update breaks one, the others still work.
 const EXTENSIONS := {
-	"res://addons/mod_loader/extensions/tld_start_items.gd": ["res://addons/tld_items/tld_start_items.gd", ["make_prop"]],
-	"res://addons/mod_loader/extensions/tld_buildings.gd": ["res://addons/tld_items/tld_buildings.gd", ["_loot_plan", "_kind", "_rand", "_put", "_box_of"]],
+	"res://addons/mod_loader/extensions/loot_buildings.gd": ["_loot_plan", "buildings"],
+	"res://addons/mod_loader/extensions/loot_shacks.gd": ["_shack_plan", "shacks"],
+	"res://addons/mod_loader/extensions/loot_drains.gd": ["_csatorna_plan", "drains"],
 }
 
 # By full ID, in the order they were registered.
@@ -64,28 +71,28 @@ static func apply_extensions() -> void:
 	if _items.is_empty():
 		return
 	for extension_path: String in EXTENSIONS:
-		var target: String = EXTENSIONS[extension_path][0]
-		if _has_methods(target, EXTENSIONS[extension_path][1]) and _compiles(extension_path):
+		if _can_extend(extension_path, EXTENSIONS[extension_path][0]):
 			_ModLoaderScriptExtension.apply_extension(extension_path)
 		else:
-			ModLoaderLog.error("This version of the game has a different \"%s\", so custom items will not fully work." % target, LOG_NAME)
+			ModLoaderLog.error("Custom items can't spawn in %s, because a game update changed how that works. The mod loader needs an update." % EXTENSIONS[extension_path][1], LOG_NAME)
 
 
-# Extending a script without the functions we call would break the script for the game too.
-static func _has_methods(script_path: String, methods: Array) -> bool:
-	if not ResourceLoader.exists(script_path):
+# An extension that doesn't fit the game's script would break that script for the game too.
+static func _can_extend(extension_path: String, method: String) -> bool:
+	if not ResourceLoader.exists(BUILDINGS):
 		return false
-	var script := load(script_path) as Script
-	if script == null:
+	var target := load(BUILDINGS) as Script
+	if target == null or not target.get_script_method_list().any(func(found: Dictionary) -> bool: return found.name == method):
 		return false
-	var found := script.get_script_method_list().map(func(method: Dictionary) -> String: return method.name)
-	return methods.all(func(method: String) -> bool: return found.has(method))
+	# It doesn't compile if the function now takes something else, or if anything else it uses is gone.
+	var extension := load(extension_path) as GDScript
+	return extension != null and extension.can_instantiate()
 
 
-# It doesn't if the game has changed what one of the functions takes.
-static func _compiles(script_path: String) -> bool:
-	var script := load(script_path) as GDScript
-	return script != null and script.can_instantiate()
+# Also needed without any items, for the ones in saves.
+static func add_format_loader() -> void:
+	# At the front, or the game's own loader would look for a file first and log an error.
+	ResourceLoader.add_resource_format_loader(_ModLoaderItemFormatLoader.new(), true)
 
 
 # Runs after all script extensions, because a mod's scene can use the game's scripts.
@@ -109,8 +116,7 @@ static func _build_scene(item: ModItem) -> PackedScene:
 	if model == null:
 		return null
 
-	var root := Node3D.new()
-	root.name = item.get_node_name()
+	var root := _make_root(item.get_node_name())
 	root.add_child(model)
 	_set_owner(model, root)
 
@@ -123,18 +129,57 @@ static func _build_scene(item: ModItem) -> PackedScene:
 			ModLoaderLog.warning("No collision shape could be made for the item \"%s\", so the game will use a box." % item.get_full_id(), LOG_NAME)
 
 	if not shapes.is_empty():
-		# The game moves these over to the item's real body, and throws this one away.
-		var body := StaticBody3D.new()
-		body.name = "ItemColliders"
-		root.add_child(body)
-		body.owner = root
-		for shape: Array in shapes:
-			var collider := CollisionShape3D.new()
-			collider.shape = shape[0]
-			collider.transform = shape[1]
-			body.add_child(collider)
-			collider.owner = root
+		_add_shapes(root, shapes)
+	return _pack(root)
 
+
+# What the game gets for an item whose mod is missing: a plain box, so that the item stays in the save.
+static func make_stand_in(scene_path: String) -> PackedScene:
+	var root := _make_root(scene_path.get_file().get_basename())
+	var size := Vector3.ONE * 0.25
+	var place := Transform3D(Basis(), Vector3(0, size.y / 2, 0))
+
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.DIM_GRAY
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	var model := MeshInstance3D.new()
+	model.name = "StandIn"
+	model.mesh = mesh
+	model.transform = place
+	root.add_child(model)
+	model.owner = root
+
+	var shape := BoxShape3D.new()
+	shape.size = size
+	_add_shapes(root, [[shape, place]])
+	return _pack(root)
+
+
+static func _make_root(node_name: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = node_name
+	# Loaded here, because that script uses this one.
+	root.set_script(load(ITEM_ROOT))
+	return root
+
+
+static func _add_shapes(root: Node3D, shapes: Array) -> void:
+	# The game moves these over to the item's real body, and throws this one away.
+	var body := StaticBody3D.new()
+	body.name = "ItemColliders"
+	root.add_child(body)
+	body.owner = root
+	for shape: Array in shapes:
+		var collider := CollisionShape3D.new()
+		collider.shape = shape[0]
+		collider.transform = shape[1]
+		body.add_child(collider)
+		collider.owner = root
+
+
+static func _pack(root: Node3D) -> PackedScene:
 	var scene := PackedScene.new()
 	var error := scene.pack(root)
 	root.free()
@@ -207,18 +252,32 @@ static func _check_spawn_names() -> void:
 			ModLoaderLog.warning("The item \"%s\" should spawn with \"%s\", which is not in any of the game's buildings." % [item.get_full_id(), unknown], LOG_NAME)
 
 
-# Called for everything the game turns into a loose item.
+# Called when the game has put an item in a body, but before it is done with that body.
 static func set_up_body(body: RigidBody3D, scene_path: String) -> void:
 	var item := find_by_scene_path(scene_path)
 	if item == null:
+		body.set_meta(&"display_name", "Missing item (%s)" % scene_path.trim_prefix(ModItem.SCENES_DIR).get_slice("/", 0))
+		# In case the real one is, or it would no longer be attached when its mod is back.
+		_make_attachable(body, false)
 		return
 
 	body.set_meta(&"display_name", item.display_name)
 	if item.mass > 0.0:
-		body.mass = item.mass
+		# The game sets its own guess after this.
+		body.set_deferred("mass", item.mass)
 	if item.physics_material:
 		body.physics_material_override = item.physics_material
-	if item.is_attachable and ResourceLoader.exists(ATTACHABLE):
-		var attachable: Node = (load(ATTACHABLE) as GDScript).new()
-		attachable.set("rigid", not item.swings)
-		body.add_child(attachable)
+	if item.is_attachable:
+		_make_attachable(body, item.swings)
+	if _ModLoaderItemLoot.is_loot_name(body.name):
+		body.add_child((load(ITEM_PLACER) as GDScript).new())
+
+
+static func _make_attachable(body: RigidBody3D, swings: bool) -> void:
+	if not ResourceLoader.exists(ATTACHABLE):
+		return
+	var attachable: Node = (load(ATTACHABLE) as GDScript).new()
+	# The game saves what it is attached to under this name.
+	attachable.name = "Attachable"
+	attachable.set("rigid", not swings)
+	body.add_child(attachable)

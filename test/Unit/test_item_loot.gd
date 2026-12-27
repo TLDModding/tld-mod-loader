@@ -41,8 +41,8 @@ func _always(_salt: int) -> float:
 	return 0.0
 
 
-func _plan(item: ModItem, kind: String, roll: Callable, saved := {}, plan := []) -> Array:
-	_ModLoaderItemLoot.add_to_plan(plan, SPAWNS, kind, roll, saved, [item])
+func _plan(item: ModItem, kind: String, roll: Callable, plan := [], prefix := "") -> Array:
+	_ModLoaderItemLoot.add_to_plan(plan, SPAWNS, kind, roll, prefix, [item])
 	return plan
 
 
@@ -73,47 +73,44 @@ func test_spawn_in_only_uses_the_listed_buildings() -> void:
 
 func test_the_games_items_are_not_changed() -> void:
 	var vanilla := [["Shelf", BEER, "1", {}], ["Table/Left", ELEPHANT, "2", {}]]
-	var plan := _plan(_item().spawn_like(["elephant"], 100.0), "house", _dice(1), {}, vanilla.duplicate(true))
+	var plan := _plan(_item().spawn_like(["elephant"], 100.0), "house", _dice(1), vanilla.duplicate(true))
 	assert_eq(plan.slice(0, 2), vanilla)
 	assert_eq(plan.size(), 4)
 
 
 func test_free_places_are_used_first() -> void:
-	var plan := _plan(_item().spawn_like(["elephant"], 100.0), "house", _always, {}, [["Shelf", BEER, "1", {}], ["Table/Left", ELEPHANT, "2", {}]])
+	var plan := _plan(_item().spawn_like(["elephant"], 100.0), "house", _always, [["Shelf", BEER, "1", {}], ["Table/Left", ELEPHANT, "2", {}]])
 	assert_eq(plan[2][0], "Table/Right")
 
 
 func test_full_buildings_still_get_items() -> void:
-	var plan := _plan(_item().spawn_in(["hut"], 1.0), "hut", _always, {}, [["Floor", BEER, "1", {}]])
+	var plan := _plan(_item().spawn_in(["hut"], 1.0), "hut", _always, [["Floor", BEER, "1", {}]])
 	assert_eq(plan.size(), 2)
 	assert_eq(plan[1][0], "Floor")
 
 
-func test_names_do_not_depend_on_other_rules_or_items() -> void:
-	var alone := _plan(_item().spawn_like(["elephant"], 100.0), "house", _always)
-	_ModLoaderItemLoot._options.clear()
-	var together := []
-	_ModLoaderItemLoot.add_to_plan(together, SPAWNS, "house", _always, {}, [
-		_item("another").spawn_like(["beer"], 100.0),
-		_item().spawn_in(["house"], 1.0).spawn_like(["jimmy", "elephant"], 100.0),
-	])
-	var names := together.map(func(entry: Array) -> String: return entry[1] + entry[2])
-	for entry: Array in alone:
-		assert_has(names, entry[1] + entry[2])
+func test_places_inside_another_node() -> void:
+	var item := _item().spawn_in(["house"], 1.0)
+	var taken := ["Shelf", "Table/Left", "Table/Right"].map(func(place: String) -> Array: return ["Shack/" + place, BEER, "1"])
+	assert_eq(_plan(item, "house", _always, taken, "Shack/")[3][0], "Shack/Fridge", "The only free one")
 
 
-func test_saved_items_stay_when_they_no_longer_spawn() -> void:
-	var item := _item()
-	var saved := {item.get_node_name() + "_m12345678": true, "mod_item_0000000000_m1": true}
-	var plan := _plan(item, "house", _dice(1), saved)
-	assert_eq(plan, [[".", item.get_scene_path(), "m12345678", {}]])
+func test_buildings_that_share_a_table() -> void:
+	var table := {"Deck": {"chance": 1.0, "entries": [[1, "s", BEER, []]]}}
+	var spawns := {"ship": table, "other_ship": table, "house": table.duplicate()}
+	var item := _item().spawn_in(["ship"], 1.0)
+	for kind: String in spawns:
+		var plan := []
+		_ModLoaderItemLoot.add_to_plan(plan, spawns, kind, _always, "", [item])
+		assert_eq(plan.size(), 0 if kind == "house" else 1, kind)
 
 
-func test_saved_items_are_not_doubled() -> void:
+func test_spawned_items_are_known_by_name() -> void:
 	var item := _item().spawn_in(["hut"], 1.0)
-	var first := _plan(item, "hut", _always)
-	var saved := {"%s_%s" % [item.get_node_name(), first[0][2]]: true}
-	assert_eq(_plan(item, "hut", _always, saved), first)
+	var tag: String = _plan(item, "hut", _always)[0][2]
+	assert_true(_ModLoaderItemLoot.is_loot_name("%s_%s_Buildings3" % [item.get_node_name(), tag]))
+	assert_false(_ModLoaderItemLoot.is_loot_name(item.get_node_name() + "_m1_1798382317_1"), "From the spawn menu")
+	assert_false(_ModLoaderItemLoot.is_loot_name("beer_4_Buildings3"))
 
 
 func test_unknown_names_are_found() -> void:

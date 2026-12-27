@@ -4,9 +4,8 @@ const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
 
 # This Class decides which custom items spawn in the game's buildings.
 #
-# The game doesn't save what a building holds. It works that out again from the world's seed each time, and saves only match
-# an item by its name. So custom items are added after the game's own, with their own dice rolls and names. Putting them in
-# the game's tables would change what every building holds, and items players already have would vanish from their saves.
+# They are added after the game's own, with their own dice rolls. Putting them in the game's tables would change what every
+# building holds in worlds people already play in.
 
 # How often a spot that is only a list of items has one. LOOT_CHANCE in the game's tld_buildings.gd.
 const PLAIN_SPOT_CHANCE := 0.5
@@ -16,48 +15,30 @@ const MAX_CATEGORY_DEPTH := 8
 static var _options := {}
 
 
-# Adds to the game's list of [where, what, name, rule] for one building.
-# roll takes a number and always gives the same answer from 0 to 1 for it. saved_names are the items a save has in this building.
-static func add_to_plan(plan: Array, spawns: Dictionary, kind: String, roll: Callable, saved_names := {}, items: Array = _all_items()) -> void:
+# Adds to the game's list of [where, what, name, rule] for one building. buildings is the game's node that makes them.
+# The places in some kinds of buildings are inside another node, which the prefix is for.
+static func add_for_building(buildings: Node, plan: Array, j: int, kind: String, prefix := "") -> void:
+	var roll := func(salt: int) -> float: return buildings.call("_rand", j, salt)
+	add_to_plan(plan, buildings.get("_spawns"), kind, roll, prefix, _all_items())
+
+
+# roll takes a number and always gives the same answer from 0 to 1 for it.
+static func add_to_plan(plan: Array, spawns: Dictionary, kind: String, roll: Callable, prefix: String, items: Array) -> void:
 	var used := {}
 	for entry: Array in plan:
-		used[str(entry[0])] = true
+		used[str(entry[0]).trim_prefix(prefix)] = true
 
 	for item: ModItem in items:
-		var tags := {}
 		for option: Dictionary in _get_options(item, spawns, kind):
 			if roll.call(option.salt) < option.chance:
 				var place := _find_place(option, used, roll)
 				if place != "":
-					tags[option.tag] = place
-
-		# Kept even if the item no longer spawns here, or an update that makes it rarer would take it from players.
-		for saved_name: String in saved_names:
-			var tag := saved_name.trim_prefix(item.get_node_name() + "_")
-			if tag != saved_name and not tags.has(tag):
-				# The save knows where it is, so it only has to start somewhere.
-				tags[tag] = "."
-
-		for tag: String in tags:
-			plan.append([tags[tag], item.get_scene_path(), tag, {}])
+					plan.append([prefix + place, item.get_scene_path(), option.tag, {}])
 
 
-# The names of the saved items that are still waiting for this building to be there.
-static func get_saved_names(buildings: Node, building_name: String) -> Dictionary:
-	var names := {}
-	var saves := buildings.get_node_or_null(^"/root/Saves")
-	if saves == null:
-		return names
-	var late: Variant = saves.get("_late")
-	var root: Variant = saves.get("_late_root")
-	if not late is Dictionary or not is_instance_valid(root) or not (root as Node).is_ancestor_of(buildings):
-		return names
-
-	var prefix := "%s/%s/Loot/mod_item_" % [(root as Node).get_path_to(buildings), building_name]
-	for id: String in late:
-		if id.begins_with(prefix):
-			names[id.get_slice("/Loot/", 1).get_slice("/", 0)] = true
-	return names
+# The game names what it spawns after its scene and the tag from the plan.
+static func is_loot_name(node_name: String) -> bool:
+	return RegEx.create_from_string("^mod_item_[0-9a-f]{10}_loot[0-9a-f]{8}(_|$)").search(node_name) != null
 
 
 static func find_unknown_names(item: ModItem, spawns: Dictionary) -> Array[String]:
@@ -94,20 +75,27 @@ static func _get_options(item: ModItem, spawns: Dictionary, kind: String) -> Arr
 		for spot: Dictionary in spots:
 			all_places.append_array(spot.places)
 		for spot: Dictionary in spots:
-			_add_option(options, item, spot.path, spot.chance * rule.rarity, spot.places, all_places)
+			_add_option(options, item, kind, spot.path, spot.chance * rule.rarity, spot.places, all_places)
 
 	for rule: Dictionary in item.building_rules:
-		if rule.buildings.is_empty() or rule.buildings.has(kind):
-			_add_option(options, item, "building", rule.chance, _get_all_places(spawns, kind), [])
+		if _is_listed(rule.buildings, spawns, kind):
+			_add_option(options, item, kind, "building", rule.chance, _get_all_places(spawns, kind), [])
 
 	_options[key] = options.values()
 	return _options[key]
 
 
-# The tag ends up in the item's name, which is how saves find it again, so it must not depend on other rules or mods.
-static func _add_option(options: Dictionary, item: ModItem, what: String, chance: float, places: Array, other_places: Array) -> void:
-	var hashed := ("%s|%s" % [item.get_full_id(), what]).md5_text().left(8)
-	var tag := "m" + hashed
+static func _is_listed(buildings: Array, spawns: Dictionary, kind: String) -> bool:
+	# The game has different looking buildings that share a table, like its ships.
+	return buildings.is_empty() or buildings.any(func(building: String) -> bool:
+		return building == kind or (spawns.has(building) and is_same(spawns[building], spawns.get(kind)))
+	)
+
+
+# The tag ends up in the item's name, and has to be different for each item in a building.
+static func _add_option(options: Dictionary, item: ModItem, kind: String, what: String, chance: float, places: Array, other_places: Array) -> void:
+	var hashed := ("%s|%s|%s" % [item.get_full_id(), kind, what]).md5_text().left(8)
+	var tag := "loot" + hashed
 	if options.has(tag) and options[tag].chance >= chance:
 		return
 	options[tag] = {tag = tag, salt = hashed.hex_to_int(), chance = chance, places = places, other_places = other_places}
@@ -190,7 +178,7 @@ static func _get_all_places(spawns: Dictionary, kind: String) -> Array:
 
 
 # A free place, starting from a random one. If they are all taken it shares one, or items would hardly ever spawn in
-# buildings the game fills up, like its shacks. Our extension of the game's script then puts it on top of what is there.
+# buildings the game fills up, like its shacks. item_placer.gd then puts it on top of what is there.
 static func _find_place(option: Dictionary, used: Dictionary, roll: Callable) -> String:
 	for places: Array in [option.places, option.other_places]:
 		var start := int(roll.call(option.salt + 1) * places.size())

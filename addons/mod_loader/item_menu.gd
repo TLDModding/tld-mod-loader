@@ -4,39 +4,22 @@ const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
 const _ModLoaderItems = preload("res://addons/mod_loader/internal/items.gd")
 
-# Adds the custom items to the game's dev spawn menu, and keeps the ones in saves whose mod is missing.
+# Adds the custom items to the game's dev spawn menu.
 
-const LOG_NAME := "ModLoader:ItemWorld"
+const LOG_NAME := "ModLoader:ItemMenu"
 
 const MENU_CATEGORY := "Mods"
 const ICONS := "res://addons/tld_items/icons/tld_icons.gd"
 # The game numbers its icons from 0, and has a few hundred.
 const FIRST_ICON := 1_000_000
-const MODS_DIR := "res://mods-unpacked/"
-const ITEM_KEEPER := "ItemKeeper"
-# Where our part of a save is.
-const SAVE_KEY := "mod_loader"
-
-# Items in the current save that can't be made without their mod: [scene path, item name, node name, parent path], like the game saves them.
-var _missing := []
-# The world they belong to, so they don't end up in the save of another one.
-var _missing_world_id := 0
 
 
 func _ready() -> void:
-	# The menu can be opened, and the game saved, while it is paused.
+	# The menu can be opened while the game is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	# The loader starts before the game's own nodes exist.
 	await get_tree().process_frame
-
-	var saves := get_node_or_null(^"/root/Saves")
-	# These are the game's, so an update could rename them.
-	if saves and saves.has_signal("upgrading") and saves.has_signal("collecting") and saves.has_method("get_game_root"):
-		saves.connect("upgrading", _on_save_loading)
-		saves.connect("collecting", _on_saving)
-	else:
-		ModLoaderLog.warning("The game's saves were not recognised, so items from removed mods will be lost.", LOG_NAME)
 
 	if _ModLoaderItems.get_all().is_empty():
 		return
@@ -104,45 +87,3 @@ func _make_icons(menu: Node, labels: Dictionary) -> void:
 		# Updates the spawn menu if it is already open.
 		if maker.has_signal("icon_ready"):
 			maker.emit_signal("icon_ready", menu_key, texture)
-
-
-# Runs before the game makes the items in a save. The game skips the ones it can't make, and would leave them out of the next save.
-func _on_save_loading(_header: Dictionary, data: Dictionary) -> void:
-	_missing = []
-	var world: Node = get_node(^"/root/Saves").call("get_game_root")
-	_missing_world_id = world.get_instance_id() if world else 0
-
-	var extra: Variant = data.get("extra")
-	var ours: Variant = extra.get(SAVE_KEY) if extra is Dictionary else null
-	var waiting: Array = ours.get("missing_items", []) if ours is Dictionary else []
-
-	# Back with the others, so the game makes them if their mod has returned.
-	var made := _get_made_items(data)
-	for entry: Variant in waiting:
-		if not made.has(entry):
-			made.append(entry)
-
-	for entry: Variant in made:
-		if entry is Array and entry.size() >= 4 and str(entry[0]).begins_with(MODS_DIR) and not ResourceLoader.exists(str(entry[0])):
-			_missing.append(entry)
-	if not _missing.is_empty():
-		ModLoaderLog.warning("This save has %s items from mods that are not running. They will come back when the mods do." % _missing.size(), LOG_NAME)
-
-
-# The game's own list of made items in a save. Changes to it affect what gets made.
-func _get_made_items(data: Dictionary) -> Array:
-	var nodes: Variant = data.get("nodes")
-	if nodes is Dictionary:
-		for id: String in nodes:
-			if id.get_file() != ITEM_KEEPER or not nodes[id] is Dictionary:
-				continue
-			var keeper: Variant = nodes[id].get("data")
-			if keeper is Dictionary and keeper.get("made") is Array:
-				return keeper["made"]
-	return []
-
-
-func _on_saving(extra: Dictionary) -> void:
-	var world: Node = get_node(^"/root/Saves").call("get_game_root")
-	if not _missing.is_empty() and world and world.get_instance_id() == _missing_world_id:
-		extra[SAVE_KEY] = {missing_items = _missing}

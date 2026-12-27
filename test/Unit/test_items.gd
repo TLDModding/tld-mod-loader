@@ -2,23 +2,12 @@ extends GutTest
 
 const ModLoaderItems = preload("res://addons/mod_loader/api/items.gd")
 const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
-const ItemWorld = preload("res://addons/mod_loader/item_world.gd")
+const ItemMenu = preload("res://addons/mod_loader/item_menu.gd")
 const _ModLoaderItems = preload("res://addons/mod_loader/internal/items.gd")
 
 const MOD_ID := "test-mod1"
 const MODEL := "user://test_item.glb"
 const SCENE := "user://test_item.tscn"
-
-
-# Stands in for the game's Saves.
-class FakeSaves:
-	extends Node
-	signal upgrading(header: Dictionary, data: Dictionary)
-	signal collecting(extra: Dictionary)
-	var world: Node
-
-	func get_game_root() -> Node:
-		return world
 
 
 func before_all() -> void:
@@ -84,7 +73,7 @@ func test_registered_item_can_be_loaded_by_its_path() -> void:
 func test_paths_never_change() -> void:
 	# Players' saves have these in them.
 	var item := ModLoaderItems.create("TLDModding-Husky", "husky", MODEL)
-	assert_eq(item.get_scene_path(), "res://mods-unpacked/TLDModding-Husky/items/item_husky/mod_item_a83e9c70ec.tscn")
+	assert_eq(item.get_scene_path(), "res://assets/items/mods/TLDModding-Husky/item_husky/mod_item_a83e9c70ec.tscn")
 
 
 func test_shape_is_made_around_the_model() -> void:
@@ -132,25 +121,64 @@ func test_wrong_items_are_refused() -> void:
 	assert_push_error_count(5, "Each says why")
 
 
-func test_body_gets_the_settings() -> void:
+# Builds a body around an item's scene, like the game does.
+func _make_body(scene_path: String, body_name := "body") -> RigidBody3D:
+	var body := RigidBody3D.new()
+	body.name = body_name
+	add_child_autofree(body)
+	body.add_child((load(scene_path) as PackedScene).instantiate())
+	# The game's own guess of the weight comes last.
+	body.mass = 7.0
+	return body
+
+
+func test_item_sets_up_the_body_it_is_put_in() -> void:
 	var bouncy := PhysicsMaterial.new()
 	var item := ModLoaderItems.create(MOD_ID, "thing", MODEL).with_name("My thing").with_mass(2.5).with_physics_material(bouncy)
 	item.register()
 	_ModLoaderItems.build_scenes()
 
-	var body: RigidBody3D = autofree(RigidBody3D.new())
-	_ModLoaderItems.set_up_body(body, item.get_scene_path())
+	var body := _make_body(item.get_scene_path())
+	await wait_process_frames(2)
 	assert_eq(body.mass, 2.5)
 	assert_eq(body.physics_material_override, bouncy)
 	assert_eq(body.get_meta(&"display_name"), "My thing")
 
 
-func test_other_items_are_left_alone() -> void:
-	var body: RigidBody3D = autofree(RigidBody3D.new())
-	body.mass = 7.0
-	_ModLoaderItems.set_up_body(body, "res://assets/items/pickupable/elephant/elephant.tscn")
-	assert_eq(body.mass, 7.0)
-	assert_false(body.has_meta(&"display_name"))
+func test_item_of_a_missing_mod_gets_a_stand_in() -> void:
+	var path := ModLoaderItems.create("Gone-Mod", "thing", MODEL).get_scene_path()
+	assert_true(ResourceLoader.exists(path), "The game drops items that don't exist")
+
+	var body := _make_body(path)
+	assert_eq(body.get_child(0).scene_file_path, path, "The game saves this, so the item can come back")
+	assert_eq(body.get_meta(&"display_name"), "Missing item (Gone-Mod)")
+	assert_eq(body.find_children("*", "CollisionShape3D", true, false).size(), 1)
+
+
+func test_only_custom_items_get_a_stand_in() -> void:
+	assert_false(ResourceLoader.exists("res://assets/items/pickupable/nothing.tscn"))
+
+
+func test_spawned_item_is_put_on_top_of_others() -> void:
+	var item := ModLoaderItems.create(MOD_ID, "thing", MODEL).with_collider(BoxShape3D.new())
+	item.register()
+	_ModLoaderItems.build_scenes()
+
+	var other := RigidBody3D.new()
+	var collider := CollisionShape3D.new()
+	collider.shape = BoxShape3D.new()
+	other.add_child(collider)
+	other.freeze = true
+	add_child_autofree(other)
+
+	var body := _make_body(item.get_scene_path(), item.get_node_name() + "_loot0123abcd_Shacks1")
+	body.gravity_scale = 0.0
+	body.freeze = true
+	await wait_physics_frames(3)
+	assert_eq(body.position.y, 0.0, "The game is still holding it")
+	body.freeze = false
+	await wait_physics_frames(3)
+	assert_almost_eq(body.position.y, 1.02, 0.02)
 
 
 func test_same_names_get_different_menu_labels() -> void:
@@ -159,51 +187,5 @@ func test_same_names_get_different_menu_labels() -> void:
 	ModLoaderItems.create(MOD_ID, "three", MODEL).with_name("Other").register()
 	_ModLoaderItems.build_scenes()
 
-	var world: ItemWorld = autofree(ItemWorld.new())
-	assert_eq(world._get_menu_labels().values(), ["Same (test-mod1/one)", "Same (test-mod1/two)", "Other"])
-
-
-func test_missing_items_come_back_with_their_mod() -> void:
-	var item := ModLoaderItems.create(MOD_ID, "thing", MODEL)
-	var saves := FakeSaves.new()
-	saves.name = "Saves"
-	saves.world = autofree(Node.new())
-	get_tree().root.add_child(saves)
-	autofree(saves)
-	var world: ItemWorld = add_child_autofree(ItemWorld.new())
-	await wait_process_frames(3)
-
-	# The mod is gone when this is loaded, and the game leaves its item out when it saves again.
-	var entry := [item.get_scene_path(), item.get_node_name(), "thing_1", "."]
-	var vanilla := ["res://assets/gone.tscn", "gone", "gone_1", "."]
-	saves.upgrading.emit({}, {nodes = {"ItemKeeper": {data = {made = [entry, vanilla]}}}, extra = {}})
-	var extra := {}
-	saves.collecting.emit(extra)
-	assert_eq(extra.get("mod_loader"), {missing_items = [entry]}, "Only items from mods are kept")
-
-	# It is back for the next load.
-	item.register()
-	_ModLoaderItems.build_scenes()
-	var made := []
-	saves.upgrading.emit({}, {nodes = {"ItemKeeper": {data = {made = made}}}, extra = extra})
-	assert_eq(made, [entry], "The game makes it again")
-	var next_extra := {}
-	saves.collecting.emit(next_extra)
-	assert_eq(next_extra, {}, "Nothing is missing any more")
-
-
-func test_missing_items_stay_out_of_other_worlds() -> void:
-	var saves := FakeSaves.new()
-	saves.name = "Saves"
-	saves.world = autofree(Node.new())
-	get_tree().root.add_child(saves)
-	autofree(saves)
-	add_child_autofree(ItemWorld.new())
-	await wait_process_frames(3)
-
-	var entry := [ModLoaderItems.create(MOD_ID, "thing", MODEL).get_scene_path(), "thing", "thing_1", "."]
-	saves.upgrading.emit({}, {nodes = {"ItemKeeper": {data = {made = [entry]}}}, extra = {}})
-	saves.world = autofree(Node.new())
-	var extra := {}
-	saves.collecting.emit(extra)
-	assert_eq(extra, {})
+	var menu: ItemMenu = autofree(ItemMenu.new())
+	assert_eq(menu._get_menu_labels().values(), ["Same (test-mod1/one)", "Same (test-mod1/two)", "Other"])
