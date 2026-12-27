@@ -237,10 +237,16 @@ func _ready():
 	add_child(preload("res://addons/mod_loader/mod_list.gd").new())
 	add_child(preload("res://addons/mod_loader/item_menu.gd").new())
 
+	var notice := preload("res://addons/mod_loader/workshop_notice.gd").new()
+	add_child(notice)
 	if _ModLoaderHookSources.status == _ModLoaderHookSources.Status.OUT_OF_DATE:
-		var notice := preload("res://addons/mod_loader/workshop_notice.gd").new()
-		notice.text = "The game has changed since your mods were installed,\nso some of them are not fully working.\nOpen the Workshop's Game screen and choose \"Patch the game again\"."
-		add_child(notice)
+		notice.add_message("The game has changed since your mods were installed,\nso some of them are not fully working.\nOpen the Workshop's Game screen and choose \"Patch the game again\".")
+
+	var version_check := preload("res://addons/mod_loader/version_check.gd").new()
+	version_check.update_found.connect(func(version: String) -> void:
+		notice.add_message("Mod loader v%s is available (you have v%s).\nOpen the Workshop's Game screen and choose \"Update loader\"." % [version, ModLoaderStore.MODLOADER_VERSION])
+	)
+	add_child(version_check)
 
 	# Hooks must be generated after all autoloads are available.
 	# Variables initialized with an autoload property cause errors otherwise.
