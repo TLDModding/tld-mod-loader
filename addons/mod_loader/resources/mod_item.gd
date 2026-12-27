@@ -24,6 +24,10 @@ var swings := false
 var like_rules: Array[Dictionary] = []
 ## What [method spawn_in] was given: [code]{buildings, chance}[/code].
 var building_rules: Array[Dictionary] = []
+## The part of all crates that have the item, from 0.0 to 1.0.
+var crate_chance := 0.0
+## The most of the item that one crate can have.
+var crate_most := 1
 
 ## The finished item, which only exists once every mod has loaded.
 var scene: PackedScene
@@ -82,6 +86,15 @@ func spawn_like(items: Array, rarity := 1.0) -> ModItem:
 ## An empty list means every kind of building.
 func spawn_in(buildings: Array, chance: float) -> ModItem:
 	building_rules.append({buildings = buildings.map(func(building: Variant) -> String: return str(building)), chance = chance})
+	return self
+
+
+## Gives each crate a [param chance] from 0.0 to 1.0 of having the item in it, instead of what the game would put there.[br]
+## With [param most], a crate has a random number of them, from one up to that many.
+func spawn_in_crates(chance: float, most := 1) -> ModItem:
+	crate_chance = clampf(chance, 0.0, 1.0)
+	# The game's names for them only have room for 100.
+	crate_most = clampi(most, 1, 100)
 	return self
 
 

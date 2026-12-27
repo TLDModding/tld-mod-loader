@@ -113,6 +113,34 @@ func test_spawned_items_are_known_by_name() -> void:
 	assert_false(_ModLoaderItemLoot.is_loot_name("beer_4_Buildings3"))
 
 
+# How many of 4000 crates have each scene, and the most that was in one.
+func _open_crates(items: Array) -> Dictionary:
+	var found := {}
+	for i in 4000:
+		var got := _ModLoaderItemLoot.pick_for_crate("Items/box_%s" % i, 7, [BEER, 2], items)
+		var so_far: Array = found.get(got[0], [0, 0])
+		found[got[0]] = [so_far[0] + 1, maxi(so_far[1], got[1])]
+	return found
+
+
+func test_crates_have_the_item_as_often_as_asked() -> void:
+	var item := _item().spawn_in_crates(0.2, 3)
+	var found := _open_crates([_item("not_in_crates"), item])
+	assert_almost_eq(found[item.get_scene_path()][0] / 4000.0, 0.2, 0.03)
+	assert_eq(found[item.get_scene_path()][1], 3)
+	assert_almost_eq(found[BEER][0] / 4000.0, 0.8, 0.03, "The rest keep what the game put in")
+	assert_eq(found.size(), 2)
+
+
+func test_crates_are_shared_when_items_want_more_than_all() -> void:
+	var first := _item("first").spawn_in_crates(1.0)
+	var second := _item("second").spawn_in_crates(1.0)
+	var found := _open_crates([first, second])
+	assert_almost_eq(found[first.get_scene_path()][0] / 4000.0, 0.5, 0.03)
+	assert_eq(found.size(), 2)
+	assert_eq(_open_crates([second, first]), found, "The order that mods load in doesn't matter")
+
+
 func test_unknown_names_are_found() -> void:
 	var item := _item().spawn_like(["elephant", "elefant"]).spawn_in(["hut", "castle", "_cats"], 0.5)
 	assert_eq(_ModLoaderItemLoot.find_unknown_names(item, SPAWNS), ["castle", "_cats", "elefant"])

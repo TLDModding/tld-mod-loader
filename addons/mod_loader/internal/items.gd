@@ -18,13 +18,15 @@ const ITEM_PLACER := "res://addons/mod_loader/resources/item_placer.gd"
 const SPAWNS := "res://addons/tld_items/tld_building_spawns.json"
 
 const BUILDINGS := "res://addons/tld_items/tld_buildings.gd"
+const CRATES := "res://addons/tld_items/tld_crate_loot.gd"
 
-# Our extensions of the game's script for buildings, with the function each one needs and what it is for.
+# Our extensions of the game's scripts, with the script and function each one needs and what it is for.
 # They are separate so that when a game update breaks one, the others still work.
 const EXTENSIONS := {
-	"res://addons/mod_loader/extensions/loot_buildings.gd": ["_loot_plan", "buildings"],
-	"res://addons/mod_loader/extensions/loot_shacks.gd": ["_shack_plan", "shacks"],
-	"res://addons/mod_loader/extensions/loot_drains.gd": ["_csatorna_plan", "drains"],
+	"res://addons/mod_loader/extensions/loot_buildings.gd": [BUILDINGS, "_loot_plan", "buildings"],
+	"res://addons/mod_loader/extensions/loot_shacks.gd": [BUILDINGS, "_shack_plan", "shacks"],
+	"res://addons/mod_loader/extensions/loot_drains.gd": [BUILDINGS, "_csatorna_plan", "drains"],
+	"res://addons/mod_loader/extensions/loot_crates.gd": [CRATES, "of", "crates"],
 }
 
 # By full ID, in the order they were registered.
@@ -71,17 +73,17 @@ static func apply_extensions() -> void:
 	if _items.is_empty():
 		return
 	for extension_path: String in EXTENSIONS:
-		if _can_extend(extension_path, EXTENSIONS[extension_path][0]):
+		if _can_extend(extension_path, EXTENSIONS[extension_path][0], EXTENSIONS[extension_path][1]):
 			_ModLoaderScriptExtension.apply_extension(extension_path)
 		else:
-			ModLoaderLog.error("Custom items can't spawn in %s, because a game update changed how that works. The mod loader needs an update." % EXTENSIONS[extension_path][1], LOG_NAME)
+			ModLoaderLog.error("Custom items can't spawn in %s, because a game update changed how that works. The mod loader needs an update." % EXTENSIONS[extension_path][2], LOG_NAME)
 
 
 # An extension that doesn't fit the game's script would break that script for the game too.
-static func _can_extend(extension_path: String, method: String) -> bool:
-	if not ResourceLoader.exists(BUILDINGS):
+static func _can_extend(extension_path: String, target_path: String, method: String) -> bool:
+	if not ResourceLoader.exists(target_path):
 		return false
-	var target := load(BUILDINGS) as Script
+	var target := load(target_path) as Script
 	if target == null or not target.get_script_method_list().any(func(found: Dictionary) -> bool: return found.name == method):
 		return false
 	# It doesn't compile if the function now takes something else, or if anything else it uses is gone.

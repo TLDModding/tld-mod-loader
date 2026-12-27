@@ -2,7 +2,7 @@ extends Object
 
 const ModItem = preload("res://addons/mod_loader/resources/mod_item.gd")
 
-# This Class decides which custom items spawn in the game's buildings.
+# This Class decides which custom items spawn in the game's buildings and crates.
 #
 # They are added after the game's own, with their own dice rolls. Putting them in the game's tables would change what every
 # building holds in worlds people already play in.
@@ -34,6 +34,28 @@ static func add_to_plan(plan: Array, spawns: Dictionary, kind: String, roll: Cal
 				var place := _find_place(option, used, roll)
 				if place != "":
 					plan.append([prefix + place, item.get_scene_path(), option.tag, {}])
+
+
+# The contents of a crate, as [scene path, how many]. vanilla is what the game chose, which stays unless a custom item wins.
+static func pick_for_crate(key: String, world_seed: int, vanilla: Array, items: Array = _all_items()) -> Array:
+	# In multiplayer everyone works this out for themselves, so it can't depend on the order that mods loaded in.
+	var candidates := items.filter(func(item: ModItem) -> bool: return item.crate_chance > 0.0)
+	candidates.sort_custom(func(a: ModItem, b: ModItem) -> bool: return a.get_full_id() < b.get_full_id())
+	var total := 0.0
+	for item: ModItem in candidates:
+		total += item.crate_chance
+
+	# A crate only has one kind of item. If the chances add up to more than all crates, they are shared out.
+	var left := _roll_crate(key, world_seed, "which") * maxf(total, 1.0)
+	for item: ModItem in candidates:
+		left -= item.crate_chance
+		if left < 0.0:
+			return [item.get_scene_path(), 1 + int(_roll_crate(key, world_seed, "how many") * item.crate_most)]
+	return vanilla
+
+
+static func _roll_crate(key: String, world_seed: int, what: String) -> float:
+	return float(hash([world_seed, "mod crate", key, what]) & 0xffffff) / float(0x1000000)
 
 
 # The game names what it spawns after its scene and the tag from the plan.

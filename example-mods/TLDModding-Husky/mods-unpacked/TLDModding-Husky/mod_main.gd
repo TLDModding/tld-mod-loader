@@ -12,4 +12,5 @@ func _init() -> void:
 		.with_mass(1.0) \
 		.attachable() \
 		.spawn_like(["elephant", "jimmy"], 1.0) \
+		.spawn_in_crates(0.05) \
 		.register()

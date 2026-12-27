@@ -3,7 +3,7 @@
 A mod can add its own items to The Long Drive. Each one:
 
 - can be picked up, carried and thrown like the game's items
-- spawns in buildings, as often as you say
+- spawns in buildings and crates, as often as you say
 - is in the dev spawn menu, with an icon made from its model
 - is kept in saves
 
@@ -56,8 +56,9 @@ Use a `.glb` file, or a Godot scene (`.tscn`) if you need more than a model. Ble
 | `attachable(true)` | The same, but it dangles | |
 | `spawn_like(items, rarity)` | Spawns where those items do | It doesn't spawn |
 | `spawn_in(buildings, chance)` | Spawns in those buildings | It doesn't spawn |
+| `spawn_in_crates(chance, most)` | Can be inside crates | It's never in crates |
 
-An item without `spawn_like` or `spawn_in` is only in the spawn menu.
+An item without any of the last three is only in the spawn menu.
 
 ## Where it spawns
 
@@ -99,7 +100,19 @@ Each mansion and old house has a 20% chance of having one, anywhere in the build
 
 `benzinkut01` `buszmegallo` `cabin` `csatornakert` `legjobb_benzinkut` `mansion` `muhely` `nagy_benzinkut` `old_house` `old_ship` `oldpetrolstation` `ramatyputri1` `torony` `turrethaz` `vizmu` `yellow_food_kut`
 
-Both functions can be used on one item, and more than once. The log has a warning if a name doesn't exist.
+### In crates
+
+```gdscript
+.spawn_in_crates(0.05, 3)
+```
+
+5% of all crates have the item, with one to three in each. Without the second number it is always one.
+
+A crate only ever has one kind of item, so yours replaces what the game would have put in. The game's toys are in about 4% of crates. `spawn_like` doesn't add an item to crates, even if the items you list can be in them.
+
+### Using more than one
+
+All three can be used on one item. `spawn_like` and `spawn_in` can be used more than once. The log has a warning if a name doesn't exist.
 
 ## Good to know
 
@@ -108,5 +121,5 @@ Both functions can be used on one item, and more than once. The log has a warnin
 - **Making an item rarer** doesn't remove the ones players already have.
 - **If your mod is removed**, players get a small grey box called "Missing item" in place of each item. They turn back into the items if the mod returns.
 - **In multiplayer**, everyone needs the mod.
-- **The game's own items** aren't changed or replaced by custom ones.
+- **The game's own items** aren't changed. Only crates have a custom item instead of one of the game's.
 - In the spawn menu, items are under **Props**. Searching for "mods" shows all of them.
