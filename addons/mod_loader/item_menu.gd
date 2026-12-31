@@ -29,7 +29,7 @@ func _ready() -> void:
 		return
 	var labels := _get_menu_labels()
 	for item: ModItem in labels:
-		menu.call("add_spawnable", labels[item], _make_item.bind(item), MENU_CATEGORY)
+		menu.call("add_spawnable", labels[item], _get_maker(item), MENU_CATEGORY)
 	_make_icons(menu, labels)
 
 
@@ -41,6 +41,12 @@ func _get_menu_labels() -> Dictionary:
 		var is_shared := items.any(func(other: ModItem) -> bool: return other != item and other.display_name == item.display_name)
 		labels[item] = "%s (%s)" % [item.display_name, item.get_full_id()] if is_shared else item.display_name
 	return labels
+
+
+# The menu finds what to spawn by comparing these. Godot ignores the values given to bind() when it does that, so with
+# _make_item.bind(item) every item would be the first one.
+func _get_maker(item: ModItem) -> Callable:
+	return func() -> Node3D: return _make_item(item)
 
 
 # Goes through the world's own way of making items, which also saves them and shows them to other players.

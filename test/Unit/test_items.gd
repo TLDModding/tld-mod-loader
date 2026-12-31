@@ -189,3 +189,12 @@ func test_same_names_get_different_menu_labels() -> void:
 
 	var menu: ItemMenu = autofree(ItemMenu.new())
 	assert_eq(menu._get_menu_labels().values(), ["Same (test-mod1/one)", "Same (test-mod1/two)", "Other"])
+
+
+func test_the_menu_can_tell_items_apart() -> void:
+	var menu: ItemMenu = autofree(ItemMenu.new())
+	var makers := ["first", "second"].map(func(id: String) -> Callable: return menu._get_maker(ModItem.new(MOD_ID, id, MODEL)))
+
+	# How the game's dev_tools.gd looks up what to spawn.
+	assert_eq(makers.find(makers[1]), 1)
+	assert_true(makers[0] != makers[1])

@@ -3,10 +3,14 @@ extends Node
 const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
 const ModListWindow = preload("res://addons/mod_loader/mod_list_window.gd")
+const ModsPage = preload("res://addons/mod_loader/mods_page.gd")
 
 # Opens the list of mods. The game lists every action on its Controls page, so players can change the key there.
 
 const ACTION := &"mod_list"
+# The game leaves out its own Mods page if there is one with this id already.
+const PAGE := "mods"
+const PAGE_ORDER := 60
 
 var _window: ModListWindow
 # What each mod was set to when the game started, to tell which changes are still waiting for a restart.
@@ -26,6 +30,22 @@ func _ready() -> void:
 		key.physical_keycode = KEY_M
 		InputMap.add_action(ACTION)
 		InputMap.action_add_event(ACTION, key)
+
+	_add_page()
+
+
+# This has to be done before the main menu loads, which is when the game adds its own page.
+func _add_page() -> void:
+	var menu := get_node_or_null(^"/root/Menu")
+	# These are the game's, so an update could change them. The game's own page is then shown as usual.
+	if menu == null or not menu.has_method("add_page") or not menu.get("IN_MAIN") is int:
+		ModLoaderLog.warning("The game's menu was not recognised, so the loader's mods are not on its Mods page.", "ModLoader:ModList")
+		return
+	menu.call("add_page", PAGE, "Mods", _make_page, PAGE_ORDER, menu.get("IN_MAIN"))
+
+
+func _make_page() -> Control:
+	return ModsPage.new(_active_at_start)
 
 
 # Unhandled, so that typing in a text box doesn't open it. The exact match leaves Ctrl+M to the game, which mutes the sound with it.

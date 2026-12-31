@@ -5,6 +5,7 @@ const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
 const ModUserProfile = preload("res://addons/mod_loader/resources/mod_user_profile.gd")
 const _ModLoaderDependency = preload("res://addons/mod_loader/internal/dependency.gd")
 const ModListWindow = preload("res://addons/mod_loader/mod_list_window.gd")
+const ModListView = preload("res://addons/mod_loader/mod_list_view.gd")
 const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
 const ModManifest = preload("res://addons/mod_loader/resources/mod_manifest.gd")
 const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
@@ -101,15 +102,15 @@ func test_status_of_each_mod() -> void:
 	var mod := _mod("test-mod1")
 	mod.is_loadable = true
 	mod.is_active = true
-	assert_eq(ModListWindow.describe_status(mod)[0], "Loaded")
+	assert_eq(ModListView.describe_status(mod)[0], "Loaded")
 
 	mod.is_active = false
-	assert_eq(ModListWindow.describe_status(mod)[0], "Disabled")
+	assert_eq(ModListView.describe_status(mod)[0], "Disabled")
 
 	mod.is_loadable = false
 	mod.load_errors.assign(["It is broken"])
-	assert_eq(ModListWindow.describe_status(mod)[0], "Not loaded")
-	assert_string_contains(ModListWindow.describe_status(mod)[2], "It is broken")
+	assert_eq(ModListView.describe_status(mod)[0], "Not loaded")
+	assert_string_contains(ModListView.describe_status(mod)[2], "It is broken")
 
 
 func test_a_missing_dependency_is_named() -> void:
@@ -120,7 +121,7 @@ func test_a_missing_dependency_is_named() -> void:
 	mod.dir_name = "Test-Needy"
 	ModLoaderStore.mod_missing_dependencies["Test-Needy"] = ["Author-Library"]
 
-	assert_string_contains(ModListWindow.describe_status(mod)[2], "Author-Library")
+	assert_string_contains(ModListView.describe_status(mod)[2], "Author-Library")
 
 
 # Mods that need each other in a line, as the only ones installed: Test-C needs Test-B, which needs Test-A.
@@ -144,7 +145,7 @@ func _install_chain() -> void:
 
 
 func _row(window: ModListWindow, id: String) -> Dictionary:
-	return window._rows.filter(func(row: Dictionary) -> bool: return row.mod.dir_name == id)[0]
+	return window._view._rows.filter(func(row: Dictionary) -> bool: return row.mod.dir_name == id)[0]
 
 
 func test_disabling_waits_for_a_restart_and_can_be_undone() -> void:
@@ -154,7 +155,7 @@ func test_disabling_waits_for_a_restart_and_can_be_undone() -> void:
 	var window: ModListWindow = _windows()[0]
 	var row := _row(window, "Test-A")
 	assert_eq(row.button.text, "Disable")
-	assert_false(window._restart_note.visible)
+	assert_false(window._view._restart_note.visible)
 
 	row.button.pressed.emit()
 	assert_false(ModLoaderUserProfile.is_active_on_next_start("Test-A"))
@@ -162,15 +163,15 @@ func test_disabling_waits_for_a_restart_and_can_be_undone() -> void:
 	assert_eq(row.button.text, "Undo")
 	assert_string_contains(row.note.text, "disabled after a restart")
 	assert_string_contains(_row(window, "Test-B").note.text, "needs Test-A")
-	assert_true(window._restart_note.visible)
-	assert_false(window._restart_button.visible, "only the main menu has nothing to lose")
+	assert_true(window._view._restart_note.visible)
+	assert_false(window._view._restart_button.visible, "only the main menu has nothing to lose")
 
 	row.button.pressed.emit()
 	assert_true(ModLoaderUserProfile.is_active_on_next_start("Test-A"))
 	assert_eq(row.button.text, "Disable")
 	assert_false(row.note.visible)
 	assert_false(_row(window, "Test-B").note.visible)
-	assert_false(window._restart_note.visible)
+	assert_false(window._view._restart_note.visible)
 
 
 func test_a_change_is_still_shown_after_reopening() -> void:
@@ -182,7 +183,7 @@ func test_a_change_is_still_shown_after_reopening() -> void:
 	await wait_process_frames(2)
 	list.open()
 
-	assert_true(_windows()[0]._restart_note.visible)
+	assert_true(_windows()[0]._view._restart_note.visible)
 	assert_eq(_row(_windows()[0], "Test-A").button.text, "Undo")
 
 

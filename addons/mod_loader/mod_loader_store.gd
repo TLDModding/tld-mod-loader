@@ -20,7 +20,7 @@ const ModLoaderOptionsProfile = preload("res://addons/mod_loader/resources/optio
 # Most of these settings should never need to change, aside from the DEBUG_*
 # options (which should be `false` when distributing compiled PCKs)
 
-const MODLOADER_VERSION := "1.0.0"
+const MODLOADER_VERSION := "1.1.0"
 
 # This is where mod ZIPs are unpacked to
 const UNPACKED_DIR := "res://mods-unpacked/"
