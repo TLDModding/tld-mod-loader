@@ -24,6 +24,7 @@ const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
 const _ModLoaderCLI = preload("res://addons/mod_loader/internal/cli.gd")
 const _ModLoaderDependency = preload("res://addons/mod_loader/internal/dependency.gd")
 const _ModLoaderFile = preload("res://addons/mod_loader/internal/file.gd")
+const _ModLoaderGameWatch = preload("res://addons/mod_loader/internal/game_watch.gd")
 const _ModLoaderGodot = preload("res://addons/mod_loader/internal/godot.gd")
 const _ModLoaderCache = preload("res://addons/mod_loader/internal/cache.gd")
 const _ModLoaderHookSources = preload("res://addons/mod_loader/internal/hook_sources.gd")
@@ -196,6 +197,9 @@ func _init() -> void:
 	for mod_index in ModLoaderStore.mod_load_order.size():
 		var mod: ModData = ModLoaderStore.mod_load_order[mod_index]
 		ModLoaderLog.info("mod_load_order -> %s) %s" % [mod_index + 1, mod.dir_name], LOG_NAME)
+
+	# Before the mods, so that it hears about a new world before they do
+	add_child(_ModLoaderGameWatch.new())
 
 	# Instance every mod and add it as a node to the Mod Loader
 	for mod in ModLoaderStore.mod_load_order:
