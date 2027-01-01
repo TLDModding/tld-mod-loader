@@ -30,6 +30,7 @@ func after_each() -> void:
 	ModLoaderStore.user_profiles.assign(_profiles_before)
 	ModLoaderStore.current_user_profile = _profile_before
 	ModLoaderStore.mod_missing_dependencies.clear()
+	ModLoaderStore.mod_outdated_dependencies.clear()
 	for child in get_tree().root.get_children():
 		if child is ModListWindow:
 			child.free()
@@ -122,6 +123,33 @@ func test_a_missing_dependency_is_named() -> void:
 	ModLoaderStore.mod_missing_dependencies["Test-Needy"] = ["Author-Library"]
 
 	assert_string_contains(ModListView.describe_status(mod)[2], "Author-Library")
+
+
+func test_a_mod_that_failed_to_start_says_why() -> void:
+	var mod := _mod("test-mod1")
+	mod.is_loadable = true
+	mod.start_errors.assign(["mod_main.gd, line 3: Oops"])
+	assert_eq(ModListView.describe_status(mod)[0], "Started with errors")
+
+	mod.is_loadable = false
+	assert_eq(ModListView.describe_status(mod)[0], "Failed to start")
+	assert_eq(ModListView.describe_status(mod)[2], "mod_main.gd, line 3: Oops")
+
+
+func test_a_newer_loader_is_asked_for(params = use_parameters([
+	[["1.0.0"], ""],
+	[[ModLoaderStore.MODLOADER_VERSION], ""],
+	[["99.0.0", "1.0.0"], ""],
+	[["99.10.0", "99.2.0"], "v99.2.0"],
+])) -> void:
+	var mod := _mod("test-mod1")
+	mod.manifest.compatible_mod_loader_version = PackedStringArray(params[0])
+	var text := ModListView.describe_loader_version(mod)
+
+	if params[1] == "":
+		assert_eq(text, "")
+	else:
+		assert_string_contains(text, params[1])
 
 
 # Mods that need each other in a line, as the only ones installed: Test-C needs Test-B, which needs Test-A.
@@ -220,6 +248,47 @@ func test_everything_that_needs_a_disabled_mod_is_not_loaded() -> void:
 	assert_eq(ModLoaderStore.mod_missing_dependencies["Test-C"], ["Test-B"])
 	assert_push_error("Test-A")
 	assert_push_error("Test-B")
+
+
+func test_a_dependency_can_be_too_old(params = use_parameters([
+	["1.2.0", "1.10.0", true],
+	["1.2.0", "1.2.0", true],
+	["1.10.0", "1.2.0", false],
+])) -> void:
+	_install_chain()
+	ModLoaderStore.mod_data["Test-B"].manifest.dependency_versions = {"Test-A": params[0]}
+	ModLoaderStore.mod_data["Test-A"].manifest.version_number = params[1]
+
+	# Test-C is first, so it is checked before Test-B is known not to load.
+	for id: String in ["Test-C", "Test-B"]:
+		_ModLoaderDependency.check_dependencies(ModLoaderStore.mod_data[id])
+	assert_true(ModLoaderStore.mod_data["Test-A"].is_loadable)
+	assert_eq(ModLoaderStore.mod_data["Test-B"].is_loadable, params[2])
+	assert_eq(ModLoaderStore.mod_data["Test-C"].is_loadable, params[2])
+	if not params[2]:
+		assert_eq(ModListView.describe_status(ModLoaderStore.mod_data["Test-B"])[2], "It needs Test-A v1.10.0 or newer, and you have v1.2.0.")
+		assert_string_contains(ModListView.describe_status(ModLoaderStore.mod_data["Test-C"])[2], "Test-B")
+		assert_push_error("Outdated dependency")
+		assert_push_error("Outdated dependency", "checked for Test-C and for itself")
+		assert_push_error("Missing dependency")
+
+
+func test_what_needs_a_mod_that_failed_does_not_start() -> void:
+	_install_chain()
+	ModLoaderStore.mod_data["Test-A"].is_loadable = false
+
+	assert_false(_ModLoaderDependency.check_started_dependencies(ModLoaderStore.mod_data["Test-B"]))
+	assert_false(_ModLoaderDependency.check_started_dependencies(ModLoaderStore.mod_data["Test-C"]))
+	assert_push_error("Test-A")
+	assert_push_error("Test-B")
+
+
+func test_a_failed_mod_that_only_loads_before_is_not_needed() -> void:
+	_install_chain()
+	ModLoaderStore.mod_data["Test-A"].manifest.load_before = PackedStringArray(["Test-B"])
+	ModLoaderStore.mod_data["Test-A"].is_loadable = false
+
+	assert_true(_ModLoaderDependency.check_started_dependencies(ModLoaderStore.mod_data["Test-B"]))
 
 
 func test_a_mod_that_started_disabled_can_be_enabled() -> void:

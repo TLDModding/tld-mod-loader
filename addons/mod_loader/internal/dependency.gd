@@ -2,6 +2,7 @@ extends RefCounted
 
 const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
+const VersionCheck = preload("res://addons/mod_loader/version_check.gd")
 
 
 # This Class provides methods for working with dependencies.
@@ -54,6 +55,12 @@ static func check_dependencies(mod: ModData, is_required := true, dependency_cha
 			mod.is_active = false
 		else:
 			var dependency: ModData = ModLoaderStore.mod_data[dependency_id]
+
+			if is_required and _is_outdated(mod, dependency):
+				_handle_outdated_dependency(mod, dependency)
+				mod.is_loadable = false
+				mod.is_active = false
+				continue
 
 			# Increase the importance score of the dependency by 1
 			dependency.importance += 1
@@ -118,6 +125,33 @@ static func get_load_order(mod_data_array: Array) -> Array:
 	return  ModLoaderStore.mod_load_order
 
 
+# Flags the mod as not loadable if something it needs has failed to start. Dependencies start first, so this is known by then.
+#
+# Returns: A boolean indicating whether the mod can still be started.
+static func check_started_dependencies(mod: ModData) -> bool:
+	for dependency_id in mod.manifest.dependencies:
+		var dependency: ModData = ModLoaderStore.mod_data.get(dependency_id)
+		# A mod that only wants to load before this one is in the dependencies too, but isn't needed.
+		if dependency == null or dependency.is_loadable or mod.dir_name in dependency.manifest.load_before:
+			continue
+		_handle_missing_dependency(mod.dir_name, dependency_id)
+		mod.is_loadable = false
+	return mod.is_loadable
+
+
+static func _is_outdated(mod: ModData, dependency: ModData) -> bool:
+	var needed: String = mod.manifest.dependency_versions.get(dependency.dir_name, "")
+	return VersionCheck.is_newer(needed, dependency.manifest.version_number)
+
+
+static func _handle_outdated_dependency(mod: ModData, dependency: ModData) -> void:
+	var needed: String = mod.manifest.dependency_versions[dependency.dir_name]
+	ModLoaderLog.error("Outdated dependency - mod: -> %s dependency -> %s needs version %s or newer, but this is %s" % [mod.dir_name, dependency.dir_name, needed, dependency.manifest.version_number], LOG_NAME)
+	if not ModLoaderStore.mod_outdated_dependencies.has(mod.dir_name):
+		ModLoaderStore.mod_outdated_dependencies[mod.dir_name] = {}
+	ModLoaderStore.mod_outdated_dependencies[mod.dir_name][dependency.dir_name] = needed
+
+
 # Handles a missing dependency for a given mod ID. Logs an error message indicating the missing dependency and adds
 # the dependency ID to the mod_missing_dependencies dictionary for the specified mod.
 static func _handle_missing_dependency(mod_id: String, dependency_id: String) -> void:
@@ -127,7 +161,9 @@ static func _handle_missing_dependency(mod_id: String, dependency_id: String) ->
 		# add it
 		ModLoaderStore.mod_missing_dependencies[mod_id] = []
 
-	ModLoaderStore.mod_missing_dependencies[mod_id].append(dependency_id)
+	# A mod that others need is checked again for each of them
+	if not dependency_id in ModLoaderStore.mod_missing_dependencies[mod_id]:
+		ModLoaderStore.mod_missing_dependencies[mod_id].append(dependency_id)
 
 
 # Inner class so the sort function can be called by get_load_order()

@@ -30,6 +30,8 @@ var website_url := ""
 var dependencies: PackedStringArray = []
 ## Used to determine mod load order
 var optional_dependencies: PackedStringArray = []
+## The lowest version that works of any of the [member dependencies], by mod id
+var dependency_versions := {}
 ## only used for information
 var authors: PackedStringArray = []
 ## only used for information
@@ -115,6 +117,7 @@ func validate(manifest: Dictionary, path: String) -> bool:
 	var godot_details: Dictionary = manifest.extra.godot
 	authors = ModLoaderUtils.get_array_from_dict(godot_details, "authors")
 	optional_dependencies = ModLoaderUtils.get_array_from_dict(godot_details, "optional_dependencies")
+	dependency_versions = _handle_dependency_versions(mod_id, godot_details)
 	incompatibilities = ModLoaderUtils.get_array_from_dict(godot_details, "incompatibilities")
 	load_before = ModLoaderUtils.get_array_from_dict(godot_details, "load_before")
 	compatible_game_version = ModLoaderUtils.get_array_from_dict(godot_details, "compatible_game_version")
@@ -185,6 +188,7 @@ func get_as_dict() -> Dictionary:
 		"website_url": website_url,
 		"dependencies": dependencies,
 		"optional_dependencies": optional_dependencies,
+		"dependency_versions": dependency_versions,
 		"authors": authors,
 		"compatible_game_version": compatible_game_version,
 		"compatible_mod_loader_version": compatible_mod_loader_version,
@@ -211,6 +215,7 @@ func to_json() -> String:
 			"godot":{
 				"authors": authors,
 				"optional_dependencies": optional_dependencies,
+				"dependency_versions": dependency_versions,
 				"compatible_game_version": compatible_game_version,
 				"compatible_mod_loader_version": compatible_mod_loader_version,
 				"incompatibilities": incompatibilities,
@@ -295,6 +300,26 @@ func _generate_default_config_from_schema(property: Dictionary, current_prop := 
 			current_prop[property_key] = prop.default
 
 	return current_prop
+
+
+func _handle_dependency_versions(mod_id: String, godot_details: Dictionary) -> Dictionary:
+	var versions: Variant = godot_details.get("dependency_versions", {})
+	if not versions is Dictionary:
+		validation_messages_error.push_back(
+			"%s - \"dependency_versions\" has to look like {\"Author-ModName\": \"1.0.0\"}." % mod_id
+		)
+		return {}
+
+	var valid := {}
+	for dependency_id: String in versions:
+		if not dependency_id in dependencies:
+			validation_messages_error.push_back(
+				"%s - \"%s\" is in \"dependency_versions\", but not in \"dependencies\"." % [mod_id, dependency_id]
+			)
+		elif is_semver_valid(mod_id, str(versions[dependency_id]), "dependency_versions"):
+			valid[dependency_id] = versions[dependency_id]
+
+	return valid
 
 
 func _handle_compatible_mod_loader_version(mod_id: String, godot_details: Dictionary) -> Array:

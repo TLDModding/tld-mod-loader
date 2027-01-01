@@ -20,7 +20,7 @@ const ModLoaderOptionsProfile = preload("res://addons/mod_loader/resources/optio
 # Most of these settings should never need to change, aside from the DEBUG_*
 # options (which should be `false` when distributing compiled PCKs)
 
-const MODLOADER_VERSION := "1.1.0"
+const MODLOADER_VERSION := "1.2.0"
 
 # This is where mod ZIPs are unpacked to
 const UNPACKED_DIR := "res://mods-unpacked/"
@@ -65,6 +65,10 @@ var mod_data := {}
 # Any mods that are missing their dependancies are added to this
 # Example property: "mod_id": ["dep_mod_id_0", "dep_mod_id_2"]
 var mod_missing_dependencies := {}
+
+# Any mods with a dependency that is there, but too old, with the version that they need
+# Example property: "mod_id": {"dep_mod_id_0": "1.2.0"}
+var mod_outdated_dependencies := {}
 
 # Set to false after ModLoader._init()
 # Helps to decide whether a script extension should go through the _ModLoaderScriptExtension.handle_script_extensions() process

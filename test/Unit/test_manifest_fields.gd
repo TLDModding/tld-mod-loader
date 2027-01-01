@@ -40,3 +40,22 @@ func test_mod_loader_version_is_a_list(params = use_parameters([
 	[["1.0"], false],
 ])) -> void:
 	assert_eq(_manifest_with({"compatible_mod_loader_version": params[0]}).is_valid, params[1])
+
+
+func test_dependency_versions(params = use_parameters([
+	[{}, true],
+	[{"Author-Library": "1.2.0"}, true],
+	[{"Author-Library": "1.2"}, false],
+	[{"Author-Library": 1.2}, false],
+	[{"Author-Other": "1.2.0"}, false],
+	["1.2.0", false],
+])) -> void:
+	var mod_path := "res://mods-unpacked/test-mod1/"
+	var data: Dictionary = _ModLoaderFile.load_manifest_file(mod_path)
+	data.dependencies = ["Author-Library"]
+	data.extra.godot.dependency_versions = params[0]
+	var manifest := ModManifest.new(data, mod_path)
+
+	assert_eq(manifest.is_valid, params[1])
+	if params[1]:
+		assert_eq(manifest.dependency_versions, params[0])

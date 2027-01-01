@@ -3,6 +3,7 @@ extends VBoxContainer
 const ModLoaderLog = preload("res://addons/mod_loader/api/log.gd")
 const ModLoaderUserProfile = preload("res://addons/mod_loader/api/profile.gd")
 const ModData = preload("res://addons/mod_loader/resources/mod_data.gd")
+const VersionCheck = preload("res://addons/mod_loader/version_check.gd")
 
 # The loader's mods with a button to switch each, shown both in its own window and on the game's Mods page.
 
@@ -76,13 +77,39 @@ func get_buttons() -> Array[Button]:
 # What to show for a mod: [status, colour, reason].
 static func describe_status(mod: ModData) -> Array:
 	if not mod.is_loadable:
+		if not mod.start_errors.is_empty():
+			return ["Failed to start", RED, "\n".join(mod.start_errors)]
 		var reasons := mod.manifest.validation_messages_error + mod.load_errors
-		if reasons.is_empty() and ModLoaderStore.mod_missing_dependencies.has(mod.dir_name):
-			reasons.append("It needs these mods, which are missing or not loaded: %s" % ", ".join(ModLoaderStore.mod_missing_dependencies[mod.dir_name]))
+		if reasons.is_empty():
+			reasons = _outdated_dependencies(mod)
+			if ModLoaderStore.mod_missing_dependencies.has(mod.dir_name):
+				reasons.append("It needs these mods, which are missing or not loaded: %s" % ", ".join(ModLoaderStore.mod_missing_dependencies[mod.dir_name]))
 		return ["Not loaded", RED, "\n".join(reasons)]
 	if not mod.is_active:
 		return ["Disabled", GREY, ""]
+	if not mod.start_errors.is_empty():
+		return ["Started with errors", ORANGE, "\n".join(mod.start_errors)]
 	return ["Loaded", GREEN, ""]
+
+
+# A warning for a mod that is made for a newer loader, or an empty text. It is still loaded, because it may work anyway.
+static func describe_loader_version(mod: ModData) -> String:
+	var lowest := ""
+	for version in mod.manifest.compatible_mod_loader_version:
+		if lowest == "" or VersionCheck.is_newer(lowest, version):
+			lowest = version
+	if not VersionCheck.is_newer(lowest, ModLoaderStore.MODLOADER_VERSION):
+		return ""
+	return "It needs a newer mod loader: v%s, and you have v%s." % [lowest, ModLoaderStore.MODLOADER_VERSION]
+
+
+static func _outdated_dependencies(mod: ModData) -> Array[String]:
+	var reasons: Array[String] = []
+	var outdated: Dictionary = ModLoaderStore.mod_outdated_dependencies.get(mod.dir_name, {})
+	for id: String in outdated:
+		var dependency: ModData = ModLoaderStore.mod_data[id]
+		reasons.append("It needs %s v%s or newer, and you have v%s." % [display_name(dependency), outdated[id], dependency.manifest.version_number])
+	return reasons
 
 
 static func display_name(mod: ModData) -> String:
@@ -130,7 +157,10 @@ func _row(mod: ModData) -> Control:
 		if mod.manifest.description != "":
 			lines.add_child(_wrapped(mod.manifest.description, 14, Color(1, 1, 1, 0.85)))
 	if status[2] != "":
-		lines.add_child(_wrapped(status[2], 14, RED))
+		lines.add_child(_wrapped(status[2], 14, status[1]))
+	var loader_version := describe_loader_version(mod)
+	if loader_version != "":
+		lines.add_child(_wrapped(loader_version, 14, ORANGE))
 	var note := _wrapped("", 14, ORANGE)
 	lines.add_child(note)
 	_rows.append({mod = mod, note = note, button = button})

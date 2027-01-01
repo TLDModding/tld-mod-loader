@@ -1,4 +1,5 @@
 # Zips the loader and the example mods into dist\. The two loader files are what a release on the Workshop needs, as "game" files.
+# Then it puts those two in the game on this computer too, if the Workshop has installed the loader there.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
@@ -40,3 +41,19 @@ Get-ChildItem (Join-Path $PSScriptRoot 'example-mods') -Directory | ForEach-Obje
 }
 
 Get-ChildItem $dist -Recurse -File | Select-Object Length, FullName
+
+$installed = Join-Path $env:APPDATA 'TLD\modloader'
+if (-not (Test-Path $installed)) {
+	Write-Warning "Not installed, because there is no $installed. Install the loader with the Workshop first."
+	return
+}
+
+# The game keeps reading from the zip while it runs.
+if (Get-Process | Where-Object { $_.Path -like '*\steamapps\common\The Long Drive\*' }) {
+	Write-Warning 'Not installed, because the game is running. Close it and run this again.'
+	return
+}
+
+# The source folder next to them is the Workshop's, and stays as it is.
+Copy-Item (Join-Path $dist 'godot-mod-loader.zip'), (Join-Path $dist 'bootstrap.gd') $installed
+Write-Host "Installed to $installed"

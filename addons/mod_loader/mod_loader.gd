@@ -30,6 +30,7 @@ const _ModLoaderHookSources = preload("res://addons/mod_loader/internal/hook_sou
 const _ModLoaderHooks = preload("res://addons/mod_loader/internal/hooks.gd")
 const _ModLoaderItems = preload("res://addons/mod_loader/internal/items.gd")
 const _ModLoaderModHookPacker = preload("res://addons/mod_loader/internal/mod_hook_packer.gd")
+const _ModLoaderModStart = preload("res://addons/mod_loader/internal/mod_start.gd")
 const _ModLoaderPath = preload("res://addons/mod_loader/internal/path.gd")
 const _ModLoaderSceneExtension = preload("res://addons/mod_loader/internal/scene_extension.gd")
 const _ModLoaderScriptExtension = preload("res://addons/mod_loader/internal/script_extension.gd")
@@ -204,6 +205,9 @@ func _init() -> void:
 		if not mod.is_active or not mod.is_loadable:
 			continue
 
+		if not _ModLoaderDependency.check_started_dependencies(mod):
+			continue
+
 		ModLoaderLog.info("Initializing -> %s" % mod.manifest.get_mod_id(), LOG_NAME)
 		_init_mod(mod)
 
@@ -297,18 +301,41 @@ func _init_mod(mod: ModData) -> void:
 	# If the mod contains overwrites initialize the overwrites script
 	if mod.is_overwrite:
 		ModLoaderLog.debug("Overwrite script detected -> %s" % mod_overwrites_path, LOG_NAME)
-		var mod_overwrites_script := load(mod_overwrites_path)
-		mod_overwrites_script.new()
+		if _make(mod, mod_overwrites_path) == null:
+			return
 		ModLoaderLog.debug("Initialized overwrite script -> %s" % mod_overwrites_path, LOG_NAME)
 
 	ModLoaderLog.debug("Loading script from -> %s" % mod_main_path, LOG_NAME)
-	var mod_main_script: GDScript = ResourceLoader.load(mod_main_path)
-	ModLoaderLog.debug("Loaded script -> %s" % mod_main_script, LOG_NAME)
+	var made := _make(mod, mod_main_path)
+	if made == null:
+		return
+	if not made is Node:
+		if not made is RefCounted:
+			made.free()
+		_fail_to_start(mod, ["mod_main.gd has to extend Node."])
+		return
 
-	var mod_main_instance: Node = mod_main_script.new()
+	var mod_main_instance: Node = made
 	mod_main_instance.name = mod.manifest.get_mod_id()
 
 	ModLoaderStore.saved_mod_mains[mod_main_path] = mod_main_instance
 
 	ModLoaderLog.debug("Adding mod main instance to ModLoader -> %s" % mod_main_instance, LOG_NAME)
 	add_child(mod_main_instance, true)
+
+
+# Makes an object from one of the mod's scripts. Returns null if that failed, and then the mod is flagged already.
+func _make(mod: ModData, path: String) -> Object:
+	var made := _ModLoaderModStart.make(path)
+	if made.instance == null:
+		_fail_to_start(mod, made.errors)
+	elif not made.errors.is_empty():
+		mod.start_errors.append_array(made.errors)
+		ModLoaderLog.error("%s started with errors:\n\t - %s" % [mod.dir_name, "\n\t - ".join(made.errors)], LOG_NAME)
+	return made.instance
+
+
+func _fail_to_start(mod: ModData, errors: Array[String]) -> void:
+	mod.is_loadable = false
+	mod.start_errors.append_array(errors)
+	ModLoaderLog.error("%s failed to start:\n\t - %s" % [mod.dir_name, "\n\t - ".join(errors)], LOG_NAME)

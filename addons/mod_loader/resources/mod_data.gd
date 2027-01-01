@@ -71,6 +71,8 @@ var source: int
 
 var load_errors: Array[String] = []
 var load_warnings: Array[String] = []
+## What went wrong while the mod started. It did start if [member is_loadable] is still true, but not completely.
+var start_errors: Array[String] = []
 
 
 
